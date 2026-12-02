@@ -1,0 +1,175 @@
+// Runs a plugin's server/rules.js in a permission-restricted child process; plugin code never runs in this one.
+// Protocol (JSON over IPC): child -> { type: 'ready' } | { type: 'load-error', message } once, then for each
+// request { id, op, args } -> { id, ok: true, value } | { id, ok: false, code: 'GAME_ERROR', message }.
+// ponytail: one process per plugin version; a pool if there are many games; isolated-vm if network must be
+// covered by more than the runner's neutralised globals and the import hook (Node's permission model has no net).
+import { fork, type ChildProcess } from 'node:child_process';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { ActionIntent, ApplyResult, MatchState, PlayerId, PlayerView } from '@webgames/engine';
+import { LIMITS } from '../limits.js';
+
+export type SandboxErrorCode = 'TIMEOUT' | 'CRASHED' | 'LOAD_FAILED' | 'GAME_ERROR';
+
+export class SandboxError extends Error {
+  constructor(
+    readonly code: SandboxErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'SandboxError';
+  }
+}
+
+export interface RulesSandbox {
+  createMatch(playerCount: number, seed: string): Promise<MatchState<unknown>>;
+  applyAction(match: MatchState<unknown>, player: PlayerId, intent: ActionIntent): Promise<ApplyResult<unknown>>;
+  viewsFor(match: MatchState<unknown>, players: PlayerId[]): Promise<Record<PlayerId, PlayerView<unknown>>>;
+  /** null when the game provides no legalActions */
+  legalActions(match: MatchState<unknown>, player: PlayerId): Promise<ActionIntent[] | null>;
+  dispose(): Promise<void>;
+  /** pid of the live child process, if any (diagnostics, tests) */
+  readonly pid: number | undefined;
+}
+
+/** dist/sandbox-runner.mjs, next to the compiled dist/sandbox/ directory */
+export function defaultRunnerPath(): string {
+  return fileURLToPath(new URL('../sandbox-runner.mjs', import.meta.url));
+}
+
+const STDERR_MAX = 4096;
+type Reply = { id?: unknown; type?: unknown; ok?: unknown; value?: unknown; message?: unknown };
+
+export function createSandbox(opts: {
+  rulesPath: string;
+  runnerPath: string;
+  callTimeoutMs?: number;
+  memoryMb?: number;
+}): RulesSandbox {
+  const rulesPath = resolve(opts.rulesPath);
+  const runnerPath = resolve(opts.runnerPath);
+  const hookPath = join(dirname(runnerPath), 'block-imports.mjs');
+  const timeoutMs = opts.callTimeoutMs ?? LIMITS.sandboxCallMs;
+  const memoryMb = opts.memoryMb ?? LIMITS.sandboxMemoryMb;
+
+  let child: ChildProcess | undefined;
+  let starting: Promise<ChildProcess> | undefined;
+  let stderr = '';
+  let queue: Promise<unknown> = Promise.resolve();
+  let nextId = 0;
+  let disposed = false;
+
+  const tail = () => (stderr.trim() ? `\n--- rules stderr ---\n${stderr.trim()}` : '');
+  const dead = (c: ChildProcess) => c.exitCode !== null || c.signalCode !== null;
+
+  function kill(c: ChildProcess): void {
+    c.kill('SIGKILL');
+    if (child === c) {
+      child = undefined;
+      starting = undefined;
+    }
+  }
+
+  function start(): Promise<ChildProcess> {
+    stderr = '';
+    const c = fork(runnerPath, [pathToFileURL(rulesPath).href], {
+      execArgv: [
+        '--permission',
+        `--allow-fs-read=${runnerPath}`,
+        `--allow-fs-read=${hookPath}`,
+        `--allow-fs-read=${rulesPath}`,
+        '--disallow-code-generation-from-strings',
+        `--max-old-space-size=${memoryMb}`,
+        '--import',
+        pathToFileURL(hookPath).href,
+      ],
+      // no inherited secrets (ADMIN_TOKEN...) nor NODE_OPTIONS that could loosen the flags above
+      env: {},
+      serialization: 'json',
+      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+    });
+    child = c;
+    c.on('error', () => {}); // spawn/IPC errors surface as 'close'; an unhandled 'error' would crash the server
+    c.stderr?.on('data', (d: Buffer) => {
+      stderr = (stderr + d.toString()).slice(-STDERR_MAX);
+    });
+    c.on('close', () => {
+      if (child === c) {
+        child = undefined;
+        starting = undefined;
+      }
+    });
+    return new Promise((ok, fail) => {
+      const done = (err?: SandboxError) => {
+        clearTimeout(timer);
+        c.off('message', onMessage);
+        c.off('close', onClose);
+        if (err) {
+          kill(c);
+          fail(err);
+        } else ok(c);
+      };
+      const timer = setTimeout(() => done(new SandboxError('LOAD_FAILED', `rules did not load within ${timeoutMs} ms`)), timeoutMs);
+      const onMessage = (m: Reply) => {
+        if (m?.type === 'ready') done();
+        else if (m?.type === 'load-error') done(new SandboxError('LOAD_FAILED', `${String(m.message).slice(0, 1000)}${tail()}`));
+      };
+      const onClose = () => done(new SandboxError(disposed ? 'CRASHED' : 'LOAD_FAILED', `rules process exited while loading${tail()}`));
+      c.on('message', onMessage);
+      c.on('close', onClose);
+    });
+  }
+
+  async function exec(op: string, args: unknown[]): Promise<unknown> {
+    if (disposed) throw new SandboxError('CRASHED', 'sandbox disposed');
+    starting ??= start();
+    const c = await starting;
+    return new Promise((ok, fail) => {
+      const id = ++nextId;
+      const done = (settle: () => void) => {
+        clearTimeout(timer);
+        c.off('message', onMessage);
+        c.off('close', onClose);
+        settle();
+      };
+      const timer = setTimeout(() => {
+        kill(c);
+        done(() => fail(new SandboxError('TIMEOUT', `${op} exceeded ${timeoutMs} ms`)));
+      }, timeoutMs);
+      const onMessage = (m: Reply) => {
+        if (m?.id !== id) return;
+        if (m.ok === true) done(() => ok(m.value));
+        else done(() => fail(new SandboxError('GAME_ERROR', String(m.message).slice(0, 1000))));
+      };
+      const onClose = () => done(() => fail(new SandboxError('CRASHED', `rules process died during ${op}${tail()}`)));
+      c.on('message', onMessage);
+      c.on('close', onClose);
+      if (dead(c) || !c.connected) return onClose();
+      c.send({ id, op, args });
+    });
+  }
+
+  // FIFO: one request in flight per sandbox
+  function call<T>(op: string, args: unknown[]): Promise<T> {
+    const run = queue.then(() => exec(op, args));
+    queue = run.catch(() => {});
+    return run as Promise<T>;
+  }
+
+  return {
+    createMatch: (playerCount, seed) => call('createMatch', [playerCount, seed]),
+    applyAction: (match, player, intent) => call('applyAction', [match, player, intent]),
+    viewsFor: (match, players) => call('viewsFor', [match, players]),
+    legalActions: (match, player) => call('legalActions', [match, player]),
+    get pid() {
+      return child?.pid;
+    },
+    async dispose() {
+      disposed = true;
+      const c = child;
+      if (!c) return;
+      kill(c);
+      if (!dead(c)) await new Promise((r) => c.once('exit', r));
+    },
+  };
+}

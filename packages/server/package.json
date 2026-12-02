@@ -20,12 +20,13 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/ws": "^8.18.0",
-    "@types/yauzl": "^3.4.0"
+    "@types/yauzl": "^3.4.0",
+    "esbuild": "^0.28.2"
   },
   "bin": {
     "webgames-server": "./dist/cli.js"
   },
   "scripts": {
-    "build": "tsc -b"
+    "build": "tsc -b && node scripts/build-runner.mjs dist/sandbox-runner.mjs"
   }
 }
