@@ -166,4 +166,78 @@ describe('match', () => {
     const bad = applyAction(counter, fresh(), '0', { name: 'add', payload: () => 1 });
     expect(!bad.ok && bad.error.code).toBe('INVALID_PAYLOAD');
   });
+
+  it('setActive rejects unknown ids and duplicates', () => {
+    const mk = (next: string[]) =>
+      defineGame<{ x: number }>({
+        setup: () => ({ x: 0 }),
+        actions: {
+          a: { schema: counter.actions.add.schema, apply: (_d, _p, ctx) => ctx.setActive(next) },
+        },
+        playerView: (s) => s,
+      });
+    const run = (next: string[]) => {
+      const g = mk(next);
+      return applyAction(g, createMatch(g, { playerCount: 2, seed: 's' }), '0', { name: 'a', payload: { n: 1 } });
+    };
+    expect(() => run(['2'])).toThrow(RangeError);
+    expect(() => run(['1', '1'])).toThrow(RangeError);
+    expect(() => run(['nope'])).toThrow(RangeError);
+    const ok = run(['1', '0']);
+    expect(ok.ok && ok.match.active).toEqual(['1', '0']);
+    const inSetup = defineGame<{ x: number }>({
+      setup: (ctx) => (ctx.setActive(['5']), { x: 0 }),
+      actions: {},
+      playerView: (s) => s,
+    });
+    expect(() => createMatch(inSetup, { playerCount: 2, seed: 's' })).toThrow(RangeError);
+  });
+
+  it('createMatch rejects invalid playerCount', () => {
+    for (const n of [0, -1, 1.5, NaN, Infinity]) {
+      expect(() => createMatch(counter, { playerCount: n, seed: 's' })).toThrow(RangeError);
+    }
+    expect(createMatch(counter, { playerCount: 1, seed: 's' }).players).toEqual(['0']);
+  });
+
+  it('invalid() swallowed by the game still yields INVALID_MOVE', () => {
+    const g = defineGame<{ x: number }>({
+      setup: () => ({ x: 0 }),
+      actions: {
+        a: {
+          schema: counter.actions.add.schema,
+          apply(d, _p, ctx) {
+            d.x = 9;
+            try {
+              ctx.invalid('caught');
+            } catch {
+              /* game swallows it */
+            }
+          },
+        },
+      },
+      playerView: (s) => s,
+    });
+    const m = createMatch(g, { playerCount: 1, seed: 's' });
+    const r = applyAction(g, m, '0', { name: 'a', payload: { n: 1 } });
+    expect(r).toEqual({ ok: false, error: { code: 'INVALID_MOVE', message: 'caught' } });
+    expect(m.game.x).toBe(0);
+  });
+
+  it('validate returning null/undefined is INVALID_PAYLOAD', () => {
+    for (const ret of [null, undefined]) {
+      const g = defineGame<{ x: number }>({
+        setup: () => ({ x: 0 }),
+        actions: {
+          a: {
+            schema: { '~standard': { version: 1, vendor: 't', validate: () => ret as never } },
+            apply() {},
+          },
+        },
+        playerView: (s) => s,
+      });
+      const r = applyAction(g, createMatch(g, { playerCount: 1, seed: 's' }), '0', { name: 'a', payload: 1 });
+      expect(!r.ok && r.error.code).toBe('INVALID_PAYLOAD');
+    }
+  });
 });

@@ -38,7 +38,10 @@ function turnContext(
       return [...current];
     },
     setActive(next) {
-      current = [...next];
+      const copy = [...next];
+      for (const p of copy) if (!frozenPlayers.includes(p)) throw new RangeError(`unknown player: ${p}`);
+      if (new Set(copy).size !== copy.length) throw new RangeError('duplicate player in setActive');
+      current = copy;
     },
     nextPlayer(from, step = 1) {
       const i = frozenPlayers.indexOf(from);
@@ -54,6 +57,9 @@ export function createMatch<S>(
   def: GameDefinition<S, unknown>,
   opts: { playerCount: number; seed: string },
 ): MatchState<S> {
+  if (!Number.isInteger(opts.playerCount) || opts.playerCount < 1) {
+    throw new RangeError(`playerCount must be an integer >= 1, got ${opts.playerCount}`);
+  }
   const players = Array.from({ length: opts.playerCount }, (_, i) => String(i));
   const rng = createRandom(seedToRngState(opts.seed));
   const tc = turnContext(players, players.slice(0, 1), rng.random);
@@ -90,6 +96,9 @@ export function applyAction<S>(
     return fail('INVALID_PAYLOAD', 'payload is not cloneable');
   }
   const validated = action.schema['~standard'].validate(raw);
+  if (validated === null || typeof validated !== 'object') {
+    return fail('INVALID_PAYLOAD', 'schema returned no result');
+  }
   if (validated instanceof Promise || typeof (validated as { then?: unknown }).then === 'function') {
     return fail('INVALID_PAYLOAD', 'async schemas are not supported');
   }
@@ -99,6 +108,7 @@ export function applyAction<S>(
   const next = structuredClone(match);
   const rng = createRandom(next.rng);
   const tc = turnContext(next.players, next.active, rng.random);
+  let invalidReason: string | undefined;
   const ctx: ActionContext = {
     get players() {
       return tc.ctx.players;
@@ -111,6 +121,8 @@ export function applyAction<S>(
     nextPlayer: tc.ctx.nextPlayer,
     player,
     invalid(reason) {
+      // remembered so a game that catches the throw still gets its move rejected
+      invalidReason ??= reason;
       throw new InvalidMoveError(reason);
     },
   };
@@ -120,6 +132,7 @@ export function applyAction<S>(
     if (e instanceof InvalidMoveError) return fail('INVALID_MOVE', e.message);
     throw e;
   }
+  if (invalidReason !== undefined) return fail('INVALID_MOVE', invalidReason);
   next.active = tc.active();
   next.seq += 1;
   next.rng = rng.state();
