@@ -159,6 +159,7 @@ export function attachWebSocket(server: http.Server, deps: WsDeps): { close(): P
     }
 
     ws.on('message', (data: RawData, isBinary: boolean) => {
+      if (ws.readyState !== ws.OPEN) return; // closing: ignore frames received after we decided to close
       const t = Date.now();
       tokens = Math.min(LIMITS.wsBurst, tokens + ((t - last) / 1000) * LIMITS.wsRatePerSec);
       last = t;

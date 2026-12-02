@@ -243,6 +243,23 @@ describe('websocket transport', () => {
     expect(await c.closed).toBe(4400);
   });
 
+  it('frames received after the decision to close are ignored', async () => {
+    await setup();
+    const { code, t0, t1 } = await twoPlayers('tictactoe');
+    const c0 = await authed(t0);
+    const c1 = await authed(t1);
+    c0.send({ v: 1, type: 'start' });
+    await c0.waitFor((m) => m.type === 'view');
+    await c1.waitFor((m) => m.type === 'view');
+    c0.send({ v: 2, type: 'start' });
+    c0.send({ v: 1, type: 'action', name: 'place', payload: { cell: 4 } });
+    expect(await c0.closed).toBe(4400);
+    await tick();
+    expect(c1.msgs.filter((m) => m.type === 'view' && (m.view as { seq: number }).seq > 0)).toHaveLength(0);
+    expect((await rooms.viewFor(t0))?.seq).toBe(0);
+    expect(rooms.lobby(code).status).toBe('playing');
+  });
+
   it('a token only acts on its own room', async () => {
     await setup();
     const A = await twoPlayers('tictactoe');
