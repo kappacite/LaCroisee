@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "rootDir": ".", "noEmit": true, "composite": false, "declaration": false, "types": [], "resolveJsonModule": true },
+  "compilerOptions": { "rootDir": ".", "noEmit": true, "composite": false, "declaration": false, "types": ["node"], "resolveJsonModule": true },
   "include": ["src", "test"],
   "exclude": ["test/fixtures/*/ui"],
   "references": []

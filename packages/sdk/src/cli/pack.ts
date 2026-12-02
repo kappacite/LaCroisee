@@ -1,0 +1,120 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { build } from 'esbuild';
+import yazl from 'yazl';
+import { parseManifest, type Manifest } from '../manifest.js';
+
+export class PackError extends Error {
+  override name = 'PackError';
+  constructor(public errors: string[]) {
+    super(errors.join('\n'));
+  }
+}
+
+const FIXED_DATE = new Date(Date.UTC(2020, 0, 1));
+
+/** Find node_modules/.bin/<name> walking up from the given dirs. */
+function findBin(name: string, from: string[]): string | undefined {
+  const exts = process.platform === 'win32' ? ['.cmd'] : [''];
+  for (let dir of from) {
+    for (;;) {
+      for (const e of exts) {
+        const p = path.join(dir, 'node_modules', '.bin', name + e);
+        if (fs.existsSync(p)) return p;
+      }
+      const up = path.dirname(dir);
+      if (up === dir) break;
+      dir = up;
+    }
+  }
+  return undefined;
+}
+
+function runCheck(name: string, args: string[], cwd: string): void {
+  const bin = findBin(name, [cwd, import.meta.dirname]);
+  if (!bin) throw new PackError([`${name} introuvable (node_modules/.bin)`]);
+  const r = spawnSync(bin, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32' });
+  if (r.status !== 0) {
+    throw new PackError([`${name} ${args.join(' ')} a échoué :\n${r.stdout}${r.stderr}${r.error ?? ''}`]);
+  }
+}
+
+export async function pack(
+  pluginDir: string,
+  opts: { outDir?: string; skipChecks?: boolean } = {},
+): Promise<{ zipPath: string; manifest: Manifest }> {
+  pluginDir = path.resolve(pluginDir);
+  const manifestPath = path.join(pluginDir, 'manifest.json');
+  if (!fs.existsSync(manifestPath)) throw new PackError([`manifest.json introuvable dans ${pluginDir}`]);
+  let json: unknown;
+  try {
+    json = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  } catch (e) {
+    throw new PackError([`manifest.json illisible : ${(e as Error).message}`]);
+  }
+  const parsed = parseManifest(json);
+  if (!parsed.ok) throw new PackError(parsed.errors);
+  const manifest = parsed.manifest;
+  const errors: string[] = [];
+  if (manifest.entry.rules !== 'server/rules.js') errors.push('entry.rules doit valoir "server/rules.js"');
+  if (manifest.entry.ui !== 'client/index.html') errors.push('entry.ui doit valoir "client/index.html"');
+  if (!fs.existsSync(path.join(pluginDir, manifest.thumbnail))) errors.push(`miniature introuvable : ${manifest.thumbnail}`);
+  const uiDir = path.join(pluginDir, 'ui');
+  const uiEntry = ['main.ts', 'main.tsx'].map((f) => path.join(uiDir, f)).find((f) => fs.existsSync(f));
+  if (!uiEntry) errors.push('ui/main.ts ou ui/main.tsx introuvable');
+  if (!fs.existsSync(path.join(uiDir, 'index.html'))) errors.push('ui/index.html introuvable');
+  if (!fs.existsSync(path.join(pluginDir, 'src/rules.ts'))) errors.push('src/rules.ts introuvable');
+  if (errors.length || !uiEntry) throw new PackError(errors);
+
+  if (!opts.skipChecks) {
+    runCheck('tsc', ['--noEmit', '-p', pluginDir], pluginDir);
+    runCheck('vitest', ['run'], pluginDir);
+  }
+
+  const outDir = path.resolve(opts.outDir ?? path.join(pluginDir, 'out'));
+  fs.mkdirSync(outDir, { recursive: true });
+  const stage = fs.mkdtempSync(path.join(outDir, '.stage-'));
+  try {
+    const rules = await build({
+      entryPoints: [path.join(pluginDir, 'src/rules.ts')],
+      outfile: path.join(stage, 'server/rules.js'),
+      bundle: true, format: 'esm', platform: 'neutral', target: 'es2023',
+      mainFields: ['module', 'main'], minify: false, legalComments: 'none', sourcemap: false,
+      logLevel: 'silent', metafile: true,
+    }).catch((e: { errors?: { text: string }[]; message: string }) => {
+      throw new PackError(e.errors?.map((x) => x.text) ?? [e.message]);
+    });
+    // esbuild's metafile lists every import/require/import() left unbundled
+    const external = Object.values(rules.metafile.outputs).flatMap((o) => o.imports.map((i) => i.path));
+    if (external.length) {
+      throw new PackError([`le bundle des règles contient des imports externes : ${external.join(', ')}`]);
+    }
+    await build({
+      entryPoints: [uiEntry],
+      outfile: path.join(stage, 'client/main.js'),
+      bundle: true, format: 'esm', platform: 'browser', target: 'es2023',
+      legalComments: 'none', logLevel: 'silent',
+    }).catch((e: { errors?: { text: string }[]; message: string }) => {
+      throw new PackError(e.errors?.map((x) => x.text) ?? [e.message]);
+    });
+    fs.copyFileSync(path.join(uiDir, 'index.html'), path.join(stage, 'client/index.html'));
+    // ponytail: only index.html is copied as static; other ui assets not supported yet
+    fs.copyFileSync(manifestPath, path.join(stage, 'manifest.json'));
+    fs.copyFileSync(path.join(pluginDir, manifest.thumbnail), path.join(stage, manifest.thumbnail));
+
+    const names = ['manifest.json', 'server/rules.js', 'client/index.html', 'client/main.js', manifest.thumbnail];
+    const zip = new yazl.ZipFile();
+    for (const n of names) zip.addFile(path.join(stage, n), n, { mtime: FIXED_DATE, mode: 0o100644 });
+    zip.end();
+    const zipPath = path.join(outDir, `${manifest.id}-${manifest.version}.zip`);
+    await new Promise<void>((resolve, reject) => {
+      const ws = fs.createWriteStream(zipPath);
+      ws.on('finish', resolve).on('error', reject);
+      zip.outputStream.on('error', reject).pipe(ws);
+    });
+    return { zipPath, manifest };
+  } finally {
+    fs.rmSync(stage, { recursive: true, force: true });
+  }
+}

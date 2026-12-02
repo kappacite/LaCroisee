@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import yauzl from 'yauzl';
+import { pack, PackError } from '../src/cli/pack.js';
+
+const fixture = fileURLToPath(new URL('./fixtures/tictactoe', import.meta.url));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'wg-pack-'));
+
+function readZip(file: string): Promise<Map<string, Buffer>> {
+  return new Promise((resolve, reject) => {
+    yauzl.open(file, { lazyEntries: true }, (err, zip) => {
+      if (err) return reject(err);
+      const out = new Map<string, Buffer>();
+      zip.on('error', reject);
+      zip.on('end', () => resolve(out));
+      zip.on('entry', (e: yauzl.Entry) => {
+        zip.openReadStream(e, (err2, s) => {
+          if (err2) return reject(err2);
+          const chunks: Buffer[] = [];
+          s.on('data', (c: Buffer) => chunks.push(c));
+          s.on('end', () => { out.set(e.fileName, Buffer.concat(chunks)); zip.readEntry(); });
+        });
+      });
+      zip.readEntry();
+    });
+  });
+}
+
+describe('pack', () => {
+  it('builds the plugin zip', async () => {
+    const outDir = tmp();
+    const { zipPath, manifest } = await pack(fixture, { outDir, skipChecks: true });
+    expect(path.basename(zipPath)).toBe('tictactoe-1.0.0.zip');
+    expect(manifest.id).toBe('tictactoe');
+    const files = await readZip(zipPath);
+    expect([...files.keys()].sort()).toEqual(
+      ['client/index.html', 'client/main.js', 'manifest.json', 'server/rules.js', 'thumbnail.svg'],
+    );
+    const rules = files.get('server/rules.js')!.toString();
+    expect(rules).not.toMatch(/^\s*import\s/m);
+    const dir = tmp();
+    fs.writeFileSync(path.join(dir, 'rules.mjs'), rules);
+    const mod = await import(pathToFileURL(path.join(dir, 'rules.mjs')).href);
+    expect(typeof mod.default.setup).toBe('function');
+    expect(mod.default.actions).toBeDefined();
+  });
+
+  it('is reproducible', async () => {
+    const a = await pack(fixture, { outDir: tmp(), skipChecks: true });
+    const b = await pack(fixture, { outDir: tmp(), skipChecks: true });
+    expect(fs.readFileSync(a.zipPath).equals(fs.readFileSync(b.zipPath))).toBe(true);
+  });
+
+  it('rejects an invalid manifest', async () => {
+    const dir = tmp();
+    fs.cpSync(fixture, dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ id: 'Bad Id' }));
+    const err = await pack(dir, { outDir: tmp(), skipChecks: true }).catch((e) => e);
+    expect(err).toBeInstanceOf(PackError);
+    expect(err.errors.length).toBeGreaterThan(0);
+  });
+});
