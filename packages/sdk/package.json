@@ -6,10 +6,15 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts",
-    "./simulate": "./src/simulate.ts"
+    "./simulate": "./src/simulate.ts",
+    "./manifest": "./src/manifest.ts"
   },
   "dependencies": {
     "@webgames/engine": "workspace:*",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "semver": "^7.7.0"
+  },
+  "devDependencies": {
+    "@types/semver": "^7.7.0"
   }
 }
