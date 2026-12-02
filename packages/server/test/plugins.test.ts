@@ -91,7 +91,7 @@ describe('plugin registry', () => {
     expect(() => reg.sandbox('tictactoe', '9.9.9')).toThrow();
   });
 
-  it.each(['^2.0.0', '*', ''])('rejects engineApi %j', async (engineApi) => {
+  it.each(['^2.0.0', '*', '', 'x', '>=0.0.0', '1.x || *'])('rejects engineApi %j', async (engineApi) => {
     fresh();
     expect(await codeOf(reg.install(await variant({ engineApi })))).toBe('INCOMPATIBLE_ENGINE');
     expect(pluginsLeft()).toEqual([]);

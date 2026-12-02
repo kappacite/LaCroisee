@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import semver from 'semver';
 import { isEngineCompatible } from '@webgames/sdk/manifest';
 import { PluginZipError, readPluginZip, writePluginFiles } from '@webgames/sdk/plugin-zip';
 import { createSandbox, SandboxError } from '../sandbox/sandbox.js';
@@ -24,7 +25,7 @@ export async function installPlugin(
     throw e instanceof PluginZipError ? new InstallError('INVALID_ZIP', e.errors) : e;
   });
   const range = manifest.engineApi.trim();
-  if (range === '' || range === '*') throw new InstallError('INCOMPATIBLE_ENGINE', ['une plage explicite est requise']);
+  if (semver.validRange(range) === '*') throw new InstallError('INCOMPATIBLE_ENGINE', ['une plage explicite est requise']);
   if (!isEngineCompatible(range)) throw new InstallError('INCOMPATIBLE_ENGINE', [`engineApi ${range} incompatible avec ce moteur`]);
 
   const existing = opts.store.getPlugin(manifest.id, manifest.version);
