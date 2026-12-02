@@ -43,10 +43,10 @@ export async function readPluginZip(zip: Buffer, limits: Partial<Record<keyof ty
         if (!isSafeRelativePath(isDir ? name.slice(0, -1) : name)) errors.push(`chemin non sûr : ${name}`);
         else if (!isDir) {
           if (((e.externalFileAttributes >>> 16) & 0o170000) === 0o120000) errors.push(`lien symbolique interdit : ${name}`);
-          else if (seen.has(name)) errors.push(`doublon : ${name}`);
+          else if (seen.has(name.toLowerCase())) errors.push(`doublon : ${name}`);
           else if (!ALLOWED_EXTENSIONS.some((x) => name.endsWith(x))) errors.push(`extension interdite : ${name}`);
           else {
-            seen.add(name);
+            seen.add(name.toLowerCase());
             if (e.uncompressedSize > maxTotalBytes - total) return fail([overflow]);
             return z.openReadStream(e, (err2, s) => {
               if (err2 || !s) return fail([`lecture impossible de ${name} : ${err2?.message}`]);

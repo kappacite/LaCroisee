@@ -53,7 +53,7 @@ describe('readPluginZip', () => {
   });
 
   it.each([
-    ['../evil.js', 'xx/evil.js'], ['/abs.js', 'Xabs.js'], ['a\b.js', 'aXb.js'],
+    ['../evil.js', 'xx/evil.js'], ['/abs.js', 'Xabs.js'], ['a\\b.js', 'aXb.js'],
   ])('rejects unsafe path %s', async (name, placeholder) => {
     // yazl refuses unsafe names: build with a same-length placeholder, then patch the raw bytes (local header + central directory)
     const buf = await build([...base(), [placeholder, 'x']]);
@@ -68,6 +68,10 @@ describe('readPluginZip', () => {
 
   it('rejects duplicates', async () => {
     expect(await errorsOf(readPluginZip(await build([...base(), ['manifest.json', '{}']])))).toMatch(/doublon.*manifest.json/);
+  });
+
+  it.each(['MANIFEST.json', 'Server/rules.js'])('rejects case-insensitive duplicate %s', async (name) => {
+    expect(await errorsOf(readPluginZip(await build([...base(), [name, 'x']])))).toMatch(/doublon/);
   });
 
   it('rejects disallowed extension and collects all errors', async () => {
