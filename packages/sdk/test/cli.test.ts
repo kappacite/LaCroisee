@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Writable } from 'node:stream';
 import { createGame } from '../src/cli/create-game.js';
+import { parseManifest } from '../src/manifest.js';
 import { pack } from '../src/cli/pack.js';
 import { runReplay } from '../src/cli/replay.js';
 import { runSimulate } from '../src/cli/simulate.js';
@@ -87,6 +88,24 @@ describe('create-game', () => {
   it('rejects invalid ids without touching disk', async () => {
     const dir = path.join(tmp(), 'plugins');
     await expect(createGame({ id: 'Mon Jeu', dir })).rejects.toThrow(/invalide/);
+    expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it('escapes the name in every generated file', async () => {
+    const name = `Jeu de l'oie "<&>"`;
+    const folder = await createGame({ id: 'oie', dir: tmp(), name });
+    const parsed = parseManifest(JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8')));
+    expect(parsed.ok && parsed.manifest.name).toBe(name);
+    const main = fs.readFileSync(path.join(folder, 'ui/main.ts'), 'utf8');
+    expect(main).toContain(`textContent = ${JSON.stringify(name)};`);
+    const html = fs.readFileSync(path.join(folder, 'ui/index.html'), 'utf8');
+    expect(html).toContain('<title>Jeu de l&#39;oie &quot;&lt;&amp;&gt;&quot;</title>');
+  });
+
+  it('rejects invalid names without touching disk', async () => {
+    const dir = path.join(tmp(), 'plugins');
+    await expect(createGame({ id: 'ok', dir, name: '' })).rejects.toThrow(/nom invalide/);
+    await expect(createGame({ id: 'ok', dir, name: 'x'.repeat(61) })).rejects.toThrow(/nom invalide/);
     expect(fs.existsSync(dir)).toBe(false);
   });
 });
