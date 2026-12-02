@@ -1,6 +1,8 @@
 // Runs a plugin's server/rules.js in a permission-restricted child process; plugin code never runs in this one.
-// Protocol (JSON over IPC): child -> { type: 'ready' } | { type: 'load-error', message } once, then for each
-// request { id, op, args } -> { id, ok: true, value } | { id, ok: false, code: 'GAME_ERROR', message }.
+// Protocol: child -> parent messages are JSON *strings* (never objects: an object could carry toJSON tricks or pose
+// as an internal NODE_* message): { type: 'ready' } | { type: 'load-error', message } once, then for each request
+// { id, op, args } -> { id, ok: true, value } | { id, ok: false, code: 'GAME_ERROR', message }. Anything else, or a
+// string longer than MAX_WIRE, kills the child.
 // ponytail: one process per plugin version; a pool if there are many games; isolated-vm if network must be
 // covered by more than the runner's globals allowlist and the import hook (Node's permission model has no net).
 // ponytail: result size is capped in the child (LIMITS.sandboxMaxMessageBytes) because built-in fork IPC cannot be
@@ -9,6 +11,7 @@ import { fork, type ChildProcess } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ActionIntent, ApplyResult, MatchState, PlayerId, PlayerView } from '@webgames/engine';
+import { z } from 'zod';
 import { LIMITS } from '../limits.js';
 
 export type SandboxErrorCode = 'TIMEOUT' | 'CRASHED' | 'LOAD_FAILED' | 'GAME_ERROR';
@@ -40,7 +43,14 @@ export function defaultRunnerPath(): string {
 }
 
 const STDERR_MAX = 4096;
-type Reply = { id?: unknown; type?: unknown; ok?: unknown; value?: unknown; message?: unknown };
+const MAX_WIRE = LIMITS.sandboxMaxMessageBytes * 3;
+const Reply = z.union([
+  z.strictObject({ type: z.literal('ready') }),
+  z.strictObject({ type: z.literal('load-error'), message: z.string() }),
+  z.strictObject({ id: z.number(), ok: z.literal(true), value: z.unknown() }),
+  z.strictObject({ id: z.number(), ok: z.literal(false), code: z.literal('GAME_ERROR'), message: z.string() }),
+]);
+type Reply = z.infer<typeof Reply>;
 
 export function createSandbox(opts: {
   rulesPath: string;
@@ -71,6 +81,21 @@ export function createSandbox(opts: {
       starting = undefined;
     }
   }
+
+  /** a valid reply, or undefined after killing a child that sent anything else */
+  function decode(c: ChildProcess, raw: unknown): Reply | undefined {
+    if (typeof raw === 'string' && raw.length <= MAX_WIRE) {
+      try {
+        const r = Reply.safeParse(JSON.parse(raw));
+        if (r.success) return r.data;
+      } catch {
+        // invalid JSON: fall through
+      }
+    }
+    kill(c);
+    return undefined;
+  }
+  const invalid = () => `rules process sent an invalid message${tail()}`;
 
   function start(): Promise<ChildProcess> {
     stderr = '';
@@ -112,9 +137,11 @@ export function createSandbox(opts: {
         } else ok(c);
       };
       const timer = setTimeout(() => done(new SandboxError('LOAD_FAILED', `rules did not load within ${timeoutMs} ms`)), timeoutMs);
-      const onMessage = (m: Reply) => {
-        if (m?.type === 'ready') done();
-        else if (m?.type === 'load-error') done(new SandboxError('LOAD_FAILED', `${String(m.message).slice(0, 1000)}${tail()}`));
+      const onMessage = (raw: unknown) => {
+        const m = decode(c, raw);
+        if (!m) done(new SandboxError('LOAD_FAILED', invalid()));
+        else if ('type' in m && m.type === 'ready') done();
+        else if ('type' in m) done(new SandboxError('LOAD_FAILED', `${m.message.slice(0, 1000)}${tail()}`));
       };
       const onClose = () => done(new SandboxError(disposed ? 'CRASHED' : 'LOAD_FAILED', `rules process exited while loading${tail()}`));
       c.on('message', onMessage);
@@ -138,10 +165,12 @@ export function createSandbox(opts: {
         kill(c);
         done(() => fail(new SandboxError('TIMEOUT', `${op} exceeded ${timeoutMs} ms`)));
       }, timeoutMs);
-      const onMessage = (m: Reply) => {
-        if (m?.id !== id) return;
-        if (m.ok === true) done(() => ok(m.value));
-        else done(() => fail(new SandboxError('GAME_ERROR', String(m.message).slice(0, 1000))));
+      const onMessage = (raw: unknown) => {
+        const m = decode(c, raw);
+        if (!m) return done(() => fail(new SandboxError('CRASHED', invalid())));
+        if (!('id' in m) || m.id !== id) return;
+        if (m.ok) done(() => ok(m.value));
+        else done(() => fail(new SandboxError('GAME_ERROR', m.message.slice(0, 1000))));
       };
       const onClose = () => done(() => fail(new SandboxError('CRASHED', `rules process died during ${op}${tail()}`)));
       c.on('message', onMessage);

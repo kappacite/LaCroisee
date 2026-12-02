@@ -13,12 +13,15 @@ import {
 } from '@webgames/engine';
 import { LIMITS } from '../limits.js';
 
-// capture everything the runner needs before game code exists: game code can replace JSON.* and never sees process
+// capture everything the runner needs before game code exists: game code can replace JSON.*, String.prototype.*
+// and the like, and never sees process
 const proc = process;
 const send = proc.send!.bind(proc);
 const rulesUrl = proc.argv[2]!;
 const stringify = JSON.stringify;
-const parse = JSON.parse;
+const toStr = String;
+const slice = Function.prototype.call.bind(String.prototype.slice) as (s: string, start: number, end: number) => string;
+const MAX = LIMITS.sandboxMaxMessageBytes;
 
 const thrower = (api: string) => (): never => {
   throw new Error(`${api} is not available to game rules`);
@@ -63,18 +66,36 @@ const p = proc as unknown as Record<string, unknown>;
 for (const k of ['binding', '_linkedBinding', 'dlopen', 'getBuiltinModule']) {
   p[k] = thrower(`process.${k}`);
 }
+// no prototype-level toJSON: game state serialises as the engine computed it (own toJSON still can, but the
+// final wire string is what gets length-checked, so that only changes the game's own data)
+for (const proto of [Object, Array, String, Number, Boolean, BigInt, Function].map((c) => c.prototype)) {
+  Object.defineProperty(proto, 'toJSON', { value: undefined, writable: false, configurable: false });
+}
 // env is {} already (see sandbox.ts); Node's module loader still reads it, so it is locked once rules are loaded
 // a stray promise rejection from game code must not take the process down
 proc.on('unhandledRejection', () => {});
 
 type Def = GameDefinition<unknown, unknown>;
+// Wire format: every message is a JSON *string* built here and length-checked as sent. Node passes a string
+// primitive through untouched (no toJSON, never mistaken for an internal NODE_* message); sandbox.ts validates it.
+const wire = (envelope: object): string | undefined => {
+  try {
+    const out: unknown = stringify(envelope);
+    return typeof out === 'string' && out.length <= MAX ? out : undefined;
+  } catch {
+    return undefined;
+  }
+};
 const message = (e: unknown): string => {
   try {
-    return String(e instanceof Error ? e.message : e).slice(0, 1000);
+    return slice(toStr(e instanceof Error ? e.message : e), 0, 500);
   } catch {
     return 'unknown error';
   }
 };
+const gameError = (id: number, e: unknown): string =>
+  wire({ id, ok: false, code: 'GAME_ERROR', message: message(e) }) ??
+  `{"id":${id},"ok":false,"code":"GAME_ERROR","message":"unserialisable error"}`;
 
 const ops: Record<string, (def: Def, args: unknown[]) => unknown> = {
   createMatch: (def, [playerCount, seed]) => createMatch(def, { playerCount: playerCount as number, seed: seed as string }),
@@ -95,7 +116,7 @@ async function load(): Promise<Def | undefined> {
     }
     return def;
   } catch (e) {
-    send({ type: 'load-error', message: message(e) });
+    send(wire({ type: 'load-error', message: message(e) }) ?? '{"type":"load-error","message":"unserialisable error"}');
     return undefined;
   }
 }
@@ -105,18 +126,21 @@ if (def) {
   lock(proc, 'env', 'process.env');
   proc.on('message', (msg: { id: number; op: string; args: unknown[] }) => {
     const { id, op, args } = msg;
+    if (typeof id !== 'number') return;
+    let out: unknown;
     try {
       const fn = Object.hasOwn(ops, op) ? ops[op] : undefined;
       if (!fn) throw new Error(`unknown op: ${op}`);
-      // serialise under deterministic() too: toJSON methods are game code
-      const json = deterministic(() => stringify(fn(def, args) ?? null));
-      // the parent cannot cap fork IPC messages, so the child refuses to send big ones. String length (UTF-16 units)
-      // is used because it is the one measure game code cannot tamper with: at most 3x that in UTF-8 bytes.
-      if (json.length > LIMITS.sandboxMaxMessageBytes) throw new Error('r�sultat trop volumineux');
-      send({ id, ok: true, value: parse(json) });
+      // serialise under deterministic() too: own toJSON methods are game code
+      out = deterministic(() => stringify({ id, ok: true, value: fn(def, args) ?? null }));
     } catch (e) {
-      send({ id, ok: false, code: 'GAME_ERROR', message: message(e) });
+      return send(gameError(id, e));
     }
+    // the parent cannot cap fork IPC messages, so the child refuses to send big ones. String length (UTF-16 units)
+    // is the one measure game code cannot tamper with: at most 3x that in UTF-8 bytes.
+    if (typeof out !== 'string') send(gameError(id, 'résultat non sérialisable'));
+    else if (out.length > MAX) send(gameError(id, 'résultat trop volumineux'));
+    else send(out);
   });
-  send({ type: 'ready' });
+  send('{"type":"ready"}');
 }

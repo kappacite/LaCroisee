@@ -290,6 +290,38 @@ export default { setup: () => ({ keys, con, frozen: Object.isFrozen(console), ou
     expect((await s.applyAction(m, '0', go)).ok).toBe(true);
   });
 
+  it('a forged NODE_* envelope via toJSON neither crashes the server nor breaks the sandbox', async () => {
+    const forge = `Object.defineProperty(Object.prototype, 'toJSON', { value() { return { cmd: 'NODE_HANDLE_ACK' } }, configurable: true })`;
+    const s = sandbox(evil(`if (p === 'forge') ${forge}`));
+    const m = await s.createMatch(1, 's');
+    expect(['GAME_ERROR', 'CRASHED']).toContain(await codeOf(s.applyAction(m, '0', { name: 'go', payload: 'forge' })));
+    const r = await s.applyAction(m, '0', go);
+    expect(r.ok && r.match.seq).toBe(1);
+  });
+
+  it.each([
+    ['prototype toJSON', `Object.defineProperty(Object.prototype, 'toJSON', { value() { return 'x'.repeat(4e7) }, configurable: true })`],
+    ['own toJSON', `s.big = { toJSON() { return 'x'.repeat(4e7) } }`],
+  ])('a %s returning 40 MB is refused quickly', async (_name, body) => {
+    const s = sandbox(evil(`if (p === 'big') ${body}`));
+    const m = await s.createMatch(1, 's');
+    const t0 = Date.now();
+    expect(await codeOf(s.applyAction(m, '0', { name: 'go', payload: 'big' }))).toBe('GAME_ERROR');
+    expect(Date.now() - t0).toBeLessThan(1500);
+    expect((await s.applyAction(m, '0', go)).ok).toBe(true);
+  });
+
+  it('a tampered String.prototype.slice cannot inflate error messages', async () => {
+    const s = sandbox(
+      evil(`if (p === 'slice') { String.prototype.slice = () => 'y'.repeat(2e6); throw new Error('z'.repeat(2e6)) }`),
+    );
+    const m = await s.createMatch(1, 's');
+    const err = await s.applyAction(m, '0', { name: 'go', payload: 'slice' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SandboxError);
+    expect((err as SandboxError).code).toBe('GAME_ERROR');
+    expect((err as SandboxError).message.length).toBeLessThanOrEqual(500);
+  });
+
   it('dispose() kills the process and rejects pending calls', async () => {
     const s = sandbox(evil('if (p === "loop") for (;;) {}'));
     const m = await s.createMatch(1, 's');
