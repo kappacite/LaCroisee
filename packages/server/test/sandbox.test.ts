@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -225,10 +226,67 @@ describe('sandbox containment', () => {
   });
 
   it('a crash between calls is invisible: next call respawns', async () => {
-    const s = sandbox(evil('if (p === "later") setTimeout(() => { throw new Error("late") }, 0)'));
+    // game code has no timers left to crash later with, so the process is killed from outside
+    const s = sandbox(evil(''));
     const m = await s.createMatch(1, 's');
-    expect((await s.applyAction(m, '0', { name: 'go', payload: 'later' })).ok).toBe(true);
+    process.kill(s.pid!);
     await new Promise((r) => setTimeout(r, 300));
+    expect((await s.applyAction(m, '0', go)).ok).toBe(true);
+  });
+
+  it('only allowlisted globals are visible to game code', async () => {
+    const allowlist = new Set([
+      'globalThis', 'Infinity', 'NaN', 'undefined',
+      'Object', 'Function', 'Array', 'Number', 'Boolean', 'String', 'Symbol', 'BigInt', 'Date', 'Promise', 'RegExp',
+      'Error', 'AggregateError', 'EvalError', 'RangeError', 'ReferenceError', 'SyntaxError', 'TypeError', 'URIError',
+      'SuppressedError', 'JSON', 'Math', 'Intl', 'Reflect', 'Proxy', 'Iterator', 'Map', 'Set', 'WeakMap', 'WeakSet',
+      'ArrayBuffer', 'DataView', 'Uint8Array', 'Int8Array', 'Uint16Array', 'Int16Array', 'Uint32Array', 'Int32Array',
+      'BigUint64Array', 'BigInt64Array', 'Uint8ClampedArray', 'Float16Array', 'Float32Array', 'Float64Array',
+      'parseFloat', 'parseInt', 'isFinite', 'isNaN', 'decodeURI', 'decodeURIComponent', 'encodeURI',
+      'encodeURIComponent', 'escape', 'unescape',
+      'structuredClone', 'queueMicrotask', 'TextEncoder', 'TextDecoder', 'URL', 'URLSearchParams', 'atob', 'btoa',
+      'console', 'Symbol(Symbol.toStringTag)',
+    ]);
+    const s = sandbox(
+      writeRules(`
+const keys = Reflect.ownKeys(globalThis).map(String);
+const con = Object.getOwnPropertyNames(console).filter((k) => typeof console[k] !== 'function');
+export default { setup: () => ({ keys, con, frozen: Object.isFrozen(console), out: typeof console._stdout, err: typeof console._stderr }), actions: {}, playerView: (s) => s };
+`),
+    );
+    const g = (await s.createMatch(1, 's')).game as { keys: string[]; con: string[]; frozen: boolean; out: string; err: string };
+    expect(g.keys.filter((k) => !allowlist.has(k))).toEqual([]);
+    expect(g.keys).toContain('Object');
+    expect(g).toMatchObject({ con: [], frozen: true, out: 'undefined', err: 'undefined' });
+  });
+
+  it('console stream constructors cannot open a connection', async () => {
+    let connections = 0;
+    const server = net.createServer((sock) => {
+      connections++;
+      sock.destroy();
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as net.AddressInfo).port;
+    try {
+      const attempt = `for (const st of [console._stderr, console._stdout]) new (st.constructor)().connect(${port}, '127.0.0.1')`;
+      // at load time and inside apply
+      expect(await goOnce(sandbox(evil('', `${attempt};`)))).toBe('LOAD_FAILED');
+      expect(await goOnce(sandbox(evil(attempt)))).toBe('GAME_ERROR');
+      await new Promise((r) => setTimeout(r, 300));
+      expect(connections).toBe(0);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('refuses oversized results and stays usable', async () => {
+    const s = sandbox(evil('if (p === "big") s.big = "x".repeat(2 * 1024 * 1024)'));
+    const m = await s.createMatch(1, 's');
+    await expect(s.applyAction(m, '0', { name: 'go', payload: 'big' })).rejects.toMatchObject({
+      code: 'GAME_ERROR',
+      message: expect.stringContaining('trop volumineux'),
+    });
     expect((await s.applyAction(m, '0', go)).ok).toBe(true);
   });
 

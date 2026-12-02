@@ -11,11 +11,14 @@ import {
   type MatchState,
   type PlayerId,
 } from '@webgames/engine';
+import { LIMITS } from '../limits.js';
 
-// capture IPC before anything is neutralised: game code never sees process
+// capture everything the runner needs before game code exists: game code can replace JSON.* and never sees process
 const proc = process;
 const send = proc.send!.bind(proc);
 const rulesUrl = proc.argv[2]!;
+const stringify = JSON.stringify;
+const parse = JSON.parse;
 
 const thrower = (api: string) => (): never => {
   throw new Error(`${api} is not available to game rules`);
@@ -23,30 +26,51 @@ const thrower = (api: string) => (): never => {
 const lock = (obj: object, key: string, api = key) =>
   Object.defineProperty(obj, key, { get: thrower(api), set: thrower(api), configurable: false });
 
-const g = globalThis as Record<string, unknown>;
-for (const k of ['fetch', 'WebSocket', 'XMLHttpRequest', 'EventSource']) {
-  Object.defineProperty(g, k, { value: thrower(k), writable: false, configurable: false });
+// ALLOWLIST of globals game code may see: ECMAScript intrinsics plus a few pure host APIs. Everything else Node
+// installs (process, Buffer, console streams, fetch/WebSocket, timers, crypto, performance, MessageChannel,
+// WebAssembly, navigator...) is deleted: a single reachable host object can be a way out (e.g. console._stderr
+// is a net.Socket whose constructor connects anywhere).
+const ALLOWED_GLOBALS: readonly string[] = [
+  'globalThis', 'Infinity', 'NaN', 'undefined',
+  'Object', 'Function', 'Array', 'Number', 'Boolean', 'String', 'Symbol', 'BigInt', 'Date', 'Promise', 'RegExp',
+  'Error', 'AggregateError', 'EvalError', 'RangeError', 'ReferenceError', 'SyntaxError', 'TypeError', 'URIError',
+  'SuppressedError', 'JSON', 'Math', 'Intl', 'Reflect', 'Proxy', 'Iterator',
+  'Map', 'Set', 'WeakMap', 'WeakSet',
+  'ArrayBuffer', 'DataView', 'Uint8Array', 'Int8Array', 'Uint16Array', 'Int16Array', 'Uint32Array', 'Int32Array',
+  'BigUint64Array', 'BigInt64Array', 'Uint8ClampedArray', 'Float16Array', 'Float32Array', 'Float64Array',
+  'parseFloat', 'parseInt', 'isFinite', 'isNaN', 'decodeURI', 'decodeURIComponent', 'encodeURI',
+  'encodeURIComponent', 'escape', 'unescape',
+  'structuredClone', 'queueMicrotask', 'TextEncoder', 'TextDecoder', 'URL', 'URLSearchParams', 'atob', 'btoa',
+  'console', // replaced below by inert no-ops
+];
+const allowed = new Set<PropertyKey>([...ALLOWED_GLOBALS, Symbol.toStringTag]);
+for (const k of Reflect.ownKeys(globalThis)) {
+  if (!allowed.has(k) && !Reflect.deleteProperty(globalThis, k)) throw new Error(`cannot remove global ${String(k)}`);
 }
+const noop = () => {};
+const inertConsole = Object.freeze(
+  Object.fromEntries(
+    ['log', 'info', 'warn', 'error', 'debug', 'trace', 'dir', 'dirxml', 'table', 'assert', 'count', 'countReset',
+      'group', 'groupCollapsed', 'groupEnd', 'time', 'timeEnd', 'timeLog', 'clear'].map((k) => [k, noop]),
+  ),
+);
+Object.defineProperty(globalThis, 'console', { value: inertConsole, writable: false, configurable: false });
 // rules capturing these at load would otherwise dodge deterministic(); the runner itself never needs them
 Math.random = thrower('Math.random');
 Date.now = thrower('Date.now');
-const c = g.crypto as Crypto;
-c.getRandomValues = thrower('crypto.getRandomValues') as Crypto['getRandomValues'];
-c.randomUUID = thrower('crypto.randomUUID') as Crypto['randomUUID'];
-performance.now = thrower('performance.now');
+// unreachable now (process is gone from globalThis); kept as defence in depth
 const p = proc as unknown as Record<string, unknown>;
 for (const k of ['binding', '_linkedBinding', 'dlopen', 'getBuiltinModule']) {
   p[k] = thrower(`process.${k}`);
 }
 // env is {} already (see sandbox.ts); Node's module loader still reads it, so it is locked once rules are loaded
-lock(g, 'process');
 // a stray promise rejection from game code must not take the process down
 proc.on('unhandledRejection', () => {});
 
 type Def = GameDefinition<unknown, unknown>;
 const message = (e: unknown): string => {
   try {
-    return e instanceof Error ? e.message : String(e);
+    return String(e instanceof Error ? e.message : e).slice(0, 1000);
   } catch {
     return 'unknown error';
   }
@@ -85,8 +109,11 @@ if (def) {
       const fn = Object.hasOwn(ops, op) ? ops[op] : undefined;
       if (!fn) throw new Error(`unknown op: ${op}`);
       // serialise under deterministic() too: toJSON methods are game code
-      const value: unknown = deterministic(() => JSON.parse(JSON.stringify(fn(def, args) ?? null)));
-      send({ id, ok: true, value });
+      const json = deterministic(() => stringify(fn(def, args) ?? null));
+      // the parent cannot cap fork IPC messages, so the child refuses to send big ones. String length (UTF-16 units)
+      // is used because it is the one measure game code cannot tamper with: at most 3x that in UTF-8 bytes.
+      if (json.length > LIMITS.sandboxMaxMessageBytes) throw new Error('résultat trop volumineux');
+      send({ id, ok: true, value: parse(json) });
     } catch (e) {
       send({ id, ok: false, code: 'GAME_ERROR', message: message(e) });
     }

@@ -5,5 +5,6 @@ export const LIMITS = {
   httpJsonMax: 16 * 1024,
   sandboxCallMs: 2000,
   sandboxMemoryMb: 128,
+  sandboxMaxMessageBytes: 1 * 1024 * 1024,
   adminFailuresPerMin: 5,
 } as const;

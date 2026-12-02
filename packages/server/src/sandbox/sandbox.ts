@@ -2,7 +2,9 @@
 // Protocol (JSON over IPC): child -> { type: 'ready' } | { type: 'load-error', message } once, then for each
 // request { id, op, args } -> { id, ok: true, value } | { id, ok: false, code: 'GAME_ERROR', message }.
 // ponytail: one process per plugin version; a pool if there are many games; isolated-vm if network must be
-// covered by more than the runner's neutralised globals and the import hook (Node's permission model has no net).
+// covered by more than the runner's globals allowlist and the import hook (Node's permission model has no net).
+// ponytail: result size is capped in the child (LIMITS.sandboxMaxMessageBytes) because built-in fork IPC cannot be
+// capped on this side; a length-prefixed custom pipe is the upgrade path if the child itself is not trusted to cap.
 import { fork, type ChildProcess } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
