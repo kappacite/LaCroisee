@@ -29,10 +29,10 @@ export interface ActionDef<S, P> {
   schema: StandardSchemaV1<unknown, P>;
   apply(draft: S, payload: P, ctx: ActionContext): void;
 }
-export interface GameDefinition<S, V = S> {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export interface GameDefinition<S, V = S, A extends Record<string, unknown> = Record<string, any>> {
   setup(ctx: TurnContext): S; // default active = [players[0]]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  actions: Record<string, ActionDef<S, any>>;
+  actions: { [K in keyof A]: ActionDef<S, A[K]> };
   playerView(state: S, player: PlayerId): V;
   endIf?(state: S): GameResult | undefined;
   legalActions?(state: S, player: PlayerId): ActionIntent[];

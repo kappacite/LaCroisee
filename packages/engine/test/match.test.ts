@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, createMatch, defineGame, viewFor } from '../src/index.js';
-import type { ActionDef, TurnContext } from '../src/index.js';
+import type { TurnContext } from '../src/index.js';
 import { counter } from './fixtures/counter.js';
 
 const fresh = () => createMatch(counter, { playerCount: 2, seed: 's' });
@@ -39,12 +39,12 @@ describe('match', () => {
       setup: () => ({ x: 0 }),
       actions: {
         bad: {
-          schema: counter.actions.add!.schema as never,
+          schema: counter.actions.add.schema,
           apply(d, _p, ctx) {
             d.x = 5;
             ctx.invalid('nope');
           },
-        } as ActionDef<{ x: number }, unknown>,
+        },
       },
       playerView: (s) => s,
     });
@@ -127,5 +127,43 @@ describe('match', () => {
     expect(next?.('0', -1)).toBe('2');
     expect(() => next?.('9')).toThrow(RangeError);
     expect(JSON.stringify(createMatch(g, { playerCount: 3, seed: 'x' }))).toBe(JSON.stringify(a));
+  });
+
+  it('ctx.active/players stored in state do not alias engine arrays', () => {
+    type S = { seen: unknown[] };
+    const g = defineGame({
+      setup: (): S => ({ seen: [] }),
+      actions: {
+        go: {
+          schema: { '~standard': { version: 1, vendor: 't', validate: (v: unknown) => ({ value: v }) } },
+          apply(d, _p, ctx) {
+            d.seen.push(ctx.active, ctx.players);
+            ctx.setActive([ctx.nextPlayer(ctx.player)]);
+          },
+        },
+      },
+      playerView: (s) => s,
+    });
+    const step = (m: ReturnType<typeof createMatch<S>>, reload: boolean) => {
+      const r = applyAction(g, reload ? JSON.parse(JSON.stringify(m)) : m, m.active[0]!, { name: 'go', payload: 0 });
+      if (!r.ok) throw new Error(r.error.message);
+      return r.match;
+    };
+    let a = createMatch(g, { playerCount: 2, seed: 's' });
+    let b = a;
+    for (let i = 0; i < 3; i++) {
+      a = step(a, false);
+      b = step(b, true);
+    }
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+
+  it('payload is isolated from caller and must be cloneable', () => {
+    const payload = { n: 2 };
+    const r = applyAction(counter, fresh(), '0', { name: 'add', payload });
+    payload.n = 99;
+    expect(r.ok && r.match.game.totals['0']).toBe(2);
+    const bad = applyAction(counter, fresh(), '0', { name: 'add', payload: () => 1 });
+    expect(!bad.ok && bad.error.code).toBe('INVALID_PAYLOAD');
   });
 });

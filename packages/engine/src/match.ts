@@ -16,27 +16,38 @@ declare function structuredClone<T>(value: T): T;
 
 class InvalidMoveError extends Error {}
 
-export function defineGame<S, V = S>(def: GameDefinition<S, V>): GameDefinition<S, V> {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function defineGame<S, V = S, A extends Record<string, unknown> = Record<string, any>>(
+  def: GameDefinition<S, V, A>,
+): GameDefinition<S, V, A> {
   return def;
 }
 
-function turnContext(players: PlayerId[], active: PlayerId[], random: TurnContext['random']): TurnContext {
-  return {
-    players,
+function turnContext(
+  players: readonly PlayerId[],
+  initialActive: readonly PlayerId[],
+  random: TurnContext['random'],
+) {
+  const frozenPlayers = Object.freeze([...players]);
+  let current: PlayerId[] = [...initialActive];
+  const ctx: TurnContext = {
+    players: frozenPlayers,
     random,
+    // copies: game state must never alias engine-owned arrays
     get active() {
-      return active;
+      return [...current];
     },
     setActive(next) {
-      active.splice(0, active.length, ...next);
+      current = [...next];
     },
     nextPlayer(from, step = 1) {
-      const i = players.indexOf(from);
+      const i = frozenPlayers.indexOf(from);
       if (i < 0) throw new RangeError(`unknown player: ${from}`);
-      const n = players.length;
-      return players[(((i + step) % n) + n) % n]!;
+      const n = frozenPlayers.length;
+      return frozenPlayers[(((i + step) % n) + n) % n]!;
     },
   };
+  return { ctx, active: () => [...current] };
 }
 
 export function createMatch<S>(
@@ -44,10 +55,10 @@ export function createMatch<S>(
   opts: { playerCount: number; seed: string },
 ): MatchState<S> {
   const players = Array.from({ length: opts.playerCount }, (_, i) => String(i));
-  const active = players.slice(0, 1);
   const rng = createRandom(seedToRngState(opts.seed));
-  const game = def.setup(turnContext(players, active, rng.random));
-  const match: MatchState<S> = { game, players, active, seq: 0, rng: rng.state() };
+  const tc = turnContext(players, players.slice(0, 1), rng.random);
+  const game = def.setup(tc.ctx);
+  const match: MatchState<S> = { game, players, active: tc.active(), seq: 0, rng: rng.state() };
   const result = def.endIf?.(game);
   if (result) {
     match.result = result;
@@ -71,7 +82,14 @@ export function applyAction<S>(
   const action = Object.hasOwn(def.actions, intent.name) ? def.actions[intent.name] : undefined;
   if (!action) return fail('UNKNOWN_ACTION', `unknown action: ${intent.name}`);
 
-  const validated = action.schema['~standard'].validate(intent.payload);
+  // validate a private copy: the validated value must not alias the caller's payload
+  let raw: unknown;
+  try {
+    raw = structuredClone(intent.payload);
+  } catch {
+    return fail('INVALID_PAYLOAD', 'payload is not cloneable');
+  }
+  const validated = action.schema['~standard'].validate(raw);
   if (validated instanceof Promise || typeof (validated as { then?: unknown }).then === 'function') {
     return fail('INVALID_PAYLOAD', 'async schemas are not supported');
   }
@@ -80,8 +98,17 @@ export function applyAction<S>(
 
   const next = structuredClone(match);
   const rng = createRandom(next.rng);
+  const tc = turnContext(next.players, next.active, rng.random);
   const ctx: ActionContext = {
-    ...turnContext(next.players, next.active, rng.random),
+    get players() {
+      return tc.ctx.players;
+    },
+    random: tc.ctx.random,
+    get active() {
+      return tc.ctx.active;
+    },
+    setActive: tc.ctx.setActive,
+    nextPlayer: tc.ctx.nextPlayer,
     player,
     invalid(reason) {
       throw new InvalidMoveError(reason);
@@ -93,6 +120,7 @@ export function applyAction<S>(
     if (e instanceof InvalidMoveError) return fail('INVALID_MOVE', e.message);
     throw e;
   }
+  next.active = tc.active();
   next.seq += 1;
   next.rng = rng.state();
   const result = def.endIf?.(next.game);

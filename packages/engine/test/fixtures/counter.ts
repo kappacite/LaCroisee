@@ -6,19 +6,22 @@ export interface CounterState {
   totals: Record<PlayerId, number>;
 }
 
-export const counter = defineGame<CounterState, { totals: Record<PlayerId, number | null> }>({
-  setup: (ctx) => ({ totals: Object.fromEntries(ctx.players.map((p) => [p, 0])) }),
+export const counter = defineGame({
+  setup: (ctx): CounterState => ({ totals: Object.fromEntries(ctx.players.map((p) => [p, 0])) }),
   actions: {
     add: {
       schema: z.object({ n: z.number().int().min(1).max(3) }),
-      apply(draft, { n }, ctx) {
+      apply(draft, payload, ctx) {
+        const { n } = payload;
+        // @ts-expect-error payload is typed from the schema: no such field
+        void payload.nope;
         if (n === 3 && draft.totals[ctx.player] === 0) ctx.invalid('cannot open with 3');
         draft.totals[ctx.player] = (draft.totals[ctx.player] ?? 0) + n;
         ctx.setActive([ctx.nextPlayer(ctx.player)]);
       },
     },
   },
-  playerView: (state, player) => ({
+  playerView: (state, player): { totals: Record<PlayerId, number | null> } => ({
     totals: Object.fromEntries(
       Object.entries(state.totals).map(([p, t]) => [p, p === player ? t : null]),
     ),
