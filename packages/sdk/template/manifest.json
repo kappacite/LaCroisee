@@ -1,0 +1,12 @@
+{
+  "id": "__ID__",
+  "name": "__NAME__",
+  "version": "0.1.0",
+  "engineApi": "^1.0.0",
+  "players": { "min": 2, "max": 4 },
+  "durationMinutes": 10,
+  "description": "TODO",
+  "tags": [],
+  "entry": { "rules": "server/rules.js", "ui": "client/index.html" },
+  "thumbnail": "thumbnail.svg"
+}

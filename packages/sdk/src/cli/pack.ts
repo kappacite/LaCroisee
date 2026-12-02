@@ -40,6 +40,24 @@ function runCheck(name: string, args: string[], cwd: string): void {
   }
 }
 
+/** Bundle src/rules.ts into one self-contained ESM file; rejects unbundled imports. */
+export async function bundleRules(pluginDir: string, outfile: string): Promise<void> {
+  const rules = await build({
+    entryPoints: [path.join(pluginDir, 'src/rules.ts')],
+    outfile,
+    bundle: true, format: 'esm', platform: 'neutral', target: 'es2023',
+    mainFields: ['module', 'main'], minify: false, legalComments: 'none', sourcemap: false,
+    logLevel: 'silent', metafile: true,
+  }).catch((e: { errors?: { text: string }[]; message: string }) => {
+    throw new PackError(e.errors?.map((x) => x.text) ?? [e.message]);
+  });
+  // esbuild's metafile lists every import/require/import() left unbundled
+  const external = Object.values(rules.metafile.outputs).flatMap((o) => o.imports.map((i) => i.path));
+  if (external.length) {
+    throw new PackError([`le bundle des règles contient des imports externes : ${external.join(', ')}`]);
+  }
+}
+
 export async function pack(
   pluginDir: string,
   opts: { outDir?: string; skipChecks?: boolean } = {},
@@ -76,20 +94,7 @@ export async function pack(
   fs.mkdirSync(outDir, { recursive: true });
   const stage = fs.mkdtempSync(path.join(outDir, '.stage-'));
   try {
-    const rules = await build({
-      entryPoints: [path.join(pluginDir, 'src/rules.ts')],
-      outfile: path.join(stage, 'server/rules.js'),
-      bundle: true, format: 'esm', platform: 'neutral', target: 'es2023',
-      mainFields: ['module', 'main'], minify: false, legalComments: 'none', sourcemap: false,
-      logLevel: 'silent', metafile: true,
-    }).catch((e: { errors?: { text: string }[]; message: string }) => {
-      throw new PackError(e.errors?.map((x) => x.text) ?? [e.message]);
-    });
-    // esbuild's metafile lists every import/require/import() left unbundled
-    const external = Object.values(rules.metafile.outputs).flatMap((o) => o.imports.map((i) => i.path));
-    if (external.length) {
-      throw new PackError([`le bundle des règles contient des imports externes : ${external.join(', ')}`]);
-    }
+    await bundleRules(pluginDir, path.join(stage, 'server/rules.js'));
     await build({
       entryPoints: [uiEntry],
       outfile: path.join(stage, 'client/main.js'),

@@ -5,3 +5,4 @@ data
 coverage
 *.tsbuildinfo
 .superpowers/
+.tmp-test
