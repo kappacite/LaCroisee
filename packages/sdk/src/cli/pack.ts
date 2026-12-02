@@ -45,7 +45,7 @@ export async function bundleRules(pluginDir: string, outfile: string): Promise<v
   const rules = await build({
     entryPoints: [path.join(pluginDir, 'src/rules.ts')],
     outfile,
-    bundle: true, format: 'esm', platform: 'neutral', target: 'es2023',
+    bundle: true, format: 'esm', platform: 'neutral', target: 'es2023', conditions: ['source'],
     mainFields: ['module', 'main'], minify: false, legalComments: 'none', sourcemap: false,
     logLevel: 'silent', metafile: true,
   }).catch((e: { errors?: { text: string }[]; message: string }) => {
@@ -98,7 +98,7 @@ export async function pack(
     await build({
       entryPoints: [uiEntry],
       outfile: path.join(stage, 'client/main.js'),
-      bundle: true, format: 'esm', platform: 'browser', target: 'es2023',
+      bundle: true, format: 'esm', platform: 'browser', target: 'es2023', conditions: ['source'],
       legalComments: 'none', logLevel: 'silent',
     }).catch((e: { errors?: { text: string }[]; message: string }) => {
       throw new PackError(e.errors?.map((x) => x.text) ?? [e.message]);

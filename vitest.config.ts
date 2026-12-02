@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: { conditions: ['source'] },
+  ssr: { resolve: { conditions: ['source'] } },
   test: { include: ['packages/*/test/**/*.test.ts', 'plugins-src/*/test/**/*.test.ts'] },
 });

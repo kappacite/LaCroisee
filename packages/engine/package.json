@@ -4,12 +4,19 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
   "dependencies": {
     "@standard-schema/spec": "^1.1.0"
   },
   "devDependencies": {
     "zod": "^4.6.7"
+  },
+  "scripts": {
+    "build": "tsc -b"
   }
 }

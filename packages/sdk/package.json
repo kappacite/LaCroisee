@@ -4,10 +4,26 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./testing": "./src/testing.ts",
-    "./simulate": "./src/simulate.ts",
-    "./manifest": "./src/manifest.ts"
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./simulate": {
+      "source": "./src/simulate.ts",
+      "types": "./dist/simulate.d.ts",
+      "default": "./dist/simulate.js"
+    },
+    "./manifest": {
+      "source": "./src/manifest.ts",
+      "types": "./dist/manifest.d.ts",
+      "default": "./dist/manifest.js"
+    }
   },
   "dependencies": {
     "@webgames/engine": "workspace:*",

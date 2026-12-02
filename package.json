@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "build": "tsc -b",
     "test": "vitest run",
     "typecheck": "tsc -b && tsc -p packages/engine/tsconfig.test.json && tsc -p packages/sdk/tsconfig.test.json",
     "lint": "eslint ."
