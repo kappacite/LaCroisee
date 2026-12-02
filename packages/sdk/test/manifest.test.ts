@@ -32,7 +32,7 @@ describe('parseManifest', () => {
   it('reports field path', () => {
     expect(errs(withEntry({ rules: '../x.js' })).join('\n')).toMatch(/entry\.rules: /);
   });
-  it.each(['../x.js', '/abs.js', 'a\b.js', 'a/./b.js', 'C:/x.js', 'a%2e%2e/x.js', 'a//b.js', 'a/../b.js', 'a\0b.js', ''])(
+  it.each(['../x.js', '/abs.js', 'a\\b.js', 'a/./b.js', 'C:/x.js', 'a%2e%2e/x.js', 'a//b.js', 'a/../b.js', 'a\0b.js', ''])(
     'rejects path %j', (p) => {
       expect(errs(withEntry({ rules: p })).length).toBeGreaterThan(0);
     });
