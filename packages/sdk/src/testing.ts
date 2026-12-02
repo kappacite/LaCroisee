@@ -11,6 +11,16 @@ import {
   type PlayerId,
   type PlayerView,
 } from '@webgames/engine';
+import { isDeepStrictEqual } from 'node:util';
+
+function assertJson<T>(what: string, x: T): T {
+  if (!isDeepStrictEqual(JSON.parse(JSON.stringify(x) ?? 'null'), x)) {
+    throw new Error(
+      `${what} is not JSON-safe: use plain objects/arrays, numbers, strings, booleans and null (no Map/Set/Date/undefined/class instances)`,
+    );
+  }
+  return x;
+}
 
 export interface TestMatch<S, V> {
   readonly match: MatchState<S>;
@@ -30,10 +40,12 @@ export function createTestMatch<S, V>(
   opts: { players: number; seed?: string },
 ): TestMatch<S, V> {
   let match = deterministic(() => createMatch(def, { playerCount: opts.players, seed: opts.seed ?? 'test' }));
+  assertJson('state after setup', match.game);
   const log: LoggedAction[] = [];
   const tryAct = (player: PlayerId, name: string, payload?: unknown): ApplyResult<S> => {
     const r = deterministic(() => applyAction(def, match, player, { name, payload }));
     if (r.ok) {
+      assertJson(`state after action ${name}`, r.match.game);
       match = r.match;
       log.push({ player, name, payload });
     }
@@ -50,6 +62,10 @@ export function createTestMatch<S, V>(
       const r = tryAct(player, name, payload);
       if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
     },
-    view: (player) => deterministic(() => viewFor(def, match, player)),
+    view(player) {
+      const v = deterministic(() => viewFor(def, match, player));
+      assertJson(`view for player ${player}`, v.view);
+      return v;
+    },
   };
 }

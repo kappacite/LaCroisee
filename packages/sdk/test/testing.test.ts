@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTestMatch } from '../src/testing.js';
+import { defineGame } from '@webgames/engine';
+import { z } from 'zod';
 import game from './fixtures/tictactoe/src/rules.js';
 
 describe('createTestMatch', () => {
@@ -27,5 +29,29 @@ describe('createTestMatch', () => {
     const a = createTestMatch(game, { players: 2 });
     const b = createTestMatch(game, { players: 2 });
     expect(a.match).toEqual(b.match);
+  });
+
+  it('rejects non-JSON state and views', () => {
+    const mapSetup = defineGame<{ m: Map<string, number> }>({
+      setup: () => ({ m: new Map() }),
+      actions: {},
+      playerView: (s) => s,
+    });
+    expect(() => createTestMatch(mapSetup, { players: 1 })).toThrow(/plain objects\/arrays/);
+
+    const mapAfterAct = defineGame<{ m: unknown }>({
+      setup: () => ({ m: {} }),
+      actions: { a: { schema: z.unknown(), apply: (d) => void (d.m = new Map([['k', 1]])) } },
+      playerView: (s) => s,
+    });
+    const t = createTestMatch(mapAfterAct, { players: 1 });
+    expect(() => t.act('0', 'a')).toThrow(/plain objects\/arrays/);
+
+    const badView = defineGame<{ x: number }, { d: Date }>({
+      setup: () => ({ x: 0 }),
+      actions: {},
+      playerView: () => ({ d: new Date(0) }),
+    });
+    expect(() => createTestMatch(badView, { players: 1 }).view('0')).toThrow(/plain objects\/arrays/);
   });
 });
