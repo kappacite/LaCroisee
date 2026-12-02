@@ -61,21 +61,29 @@ export function* simulate(
   const { legalActions } = def;
   const bot = opts.bot ?? randomBot;
   const maxSteps = opts.maxSteps ?? 10_000;
+  if (!legalActions) throw new SimulationError('NO_LEGAL_ACTIONS_FN', opts.seed, 'def.legalActions is required');
+  const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
   for (let i = 0; i < opts.games; i++) {
     const seed = `${opts.seed}:${i}`;
-    if (!legalActions) throw new SimulationError('NO_LEGAL_ACTIONS_FN', seed, 'def.legalActions is required');
     yield deterministic(() => {
       const { random } = createRandom(seedToRngState(`${seed}:bots`));
       let match = createMatch(def, { playerCount: opts.players, seed });
       const actions: LoggedAction[] = [];
       while (!match.result) {
-        if (actions.length >= maxSteps) throw new SimulationError('MAX_STEPS', seed, `over ${maxSteps} steps`);
         const before = actions.length;
         for (const player of [...match.active].sort((a, b) => Number(a) - Number(b))) {
           if (match.result || !match.active.includes(player)) continue;
           const legal = legalActions(match.game, player);
           if (legal.length === 0) continue;
-          const intent = bot({ state: match.game, view: viewFor(def, match, player).view, player, legal, random });
+          if (actions.length >= maxSteps) throw new SimulationError('MAX_STEPS', seed, `over ${maxSteps} steps`);
+          // isolated copies: a bot mutating them must not corrupt the game (also checks JSON-safety)
+          const intent = bot({
+            state: clone(match.game),
+            view: clone(viewFor(def, match, player).view),
+            player,
+            legal: clone(legal),
+            random,
+          });
           if (!legal.some((l) => key(l) === key(intent))) {
             throw new SimulationError('ILLEGAL_BOT_ACTION', seed, `bot played ${key(intent)} (not in legalActions)`);
           }

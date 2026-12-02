@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defineGame, replay, z, type ActionIntent } from '../src/index.js';
-import { replaySteps, simulate, SimulationError, type Bot } from '../src/simulate.js';
+import { randomBot, replaySteps, simulate, SimulationError, type Bot } from '../src/simulate.js';
 import ttt from './fixtures/tictactoe/src/rules.js';
 
 const plugin = { id: 'ttt', version: '1.0.0' };
@@ -44,8 +44,28 @@ describe('simulate', () => {
     }
   });
 
+  it('bots mutating state/view/legal cannot corrupt the game', () => {
+    const evil: Bot = (a) => {
+      const st = a.state as { cells: unknown[] };
+      const vw = a.view as { cells: unknown[] };
+      st.cells.fill('0');
+      vw.cells.fill('1');
+      const pick = randomBot(a);
+      a.legal.length = 0;
+      return pick;
+    };
+    const clean = [...simulate(ttt as never, { ...opts, games: 30 })];
+    const dirty = [...simulate(ttt as never, { ...opts, games: 30, bot: evil })];
+    expect(JSON.stringify(dirty)).toBe(JSON.stringify(clean));
+    dirty.forEach((rec, n) => {
+      const m = replay(ttt, { playerCount: 2, seed: `s:${n}` }, rec.actions);
+      expect(m.result).toEqual(rec.result);
+    });
+  });
+
   it('errors', () => {
     expect(codeOf(() => [...simulate(mini({}), { ...opts, games: 1 })])).toBe('NO_LEGAL_ACTIONS_FN');
+    expect(codeOf(() => simulate(mini({}), { ...opts, games: 0 }).next())).toBe('NO_LEGAL_ACTIONS_FN');
     expect(codeOf(() => [...simulate(mini({ legalActions: () => [] }), { ...opts, games: 1 })])).toBe('STALLED');
     const endless = mini({ legalActions: () => [{ name: 'tick', payload: {} }] });
     expect(codeOf(() => [...simulate(endless, { ...opts, games: 1, maxSteps: 50 })])).toBe('MAX_STEPS');
