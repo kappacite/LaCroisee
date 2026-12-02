@@ -30,10 +30,14 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
     });
   },
   async replay(args) {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { out: { type: 'string' } } });
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { out: { type: 'string' }, force: { type: 'boolean' } },
+    });
     const [pluginDir, records] = positionals;
-    if (!pluginDir || !records) throw new Error('usage: webgames replay <pluginDir> <records.jsonl> [--out file]');
-    await runReplay({ pluginDir, records, out: values.out });
+    if (!pluginDir || !records) throw new Error('usage: webgames replay <pluginDir> <records.jsonl> [--out file] [--force]');
+    await runReplay({ pluginDir, records, out: values.out, force: values.force });
   },
   async 'create-game'(args) {
     const { values, positionals } = parseArgs({

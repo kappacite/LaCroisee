@@ -48,6 +48,23 @@ describe('simulate / replay', () => {
     fs.writeFileSync(file, '\nnot json\n');
     await expect(runReplay({ pluginDir: fixture, records: file, out: sink().w })).rejects.toThrow(/ligne 2/);
   });
+
+  it('replay rejects records from another plugin id/version unless forced', async () => {
+    const s = sink();
+    await runSimulate({ pluginDir: fixture, games: 1, players: 2, out: s.w });
+    const rec = JSON.parse(s.text().trim()) as { plugin: { id: string; version: string } };
+    const file = path.join(tmp(), 'v.jsonl');
+    const write = (plugin: object) => fs.writeFileSync(file, `\n${JSON.stringify({ ...rec, plugin })}\n`);
+
+    write({ ...rec.plugin, version: '9.9.9' });
+    await expect(runReplay({ pluginDir: fixture, records: file, out: sink().w })).rejects.toThrow(/ligne 2.*9\.9\.9/);
+    const forced = sink();
+    await runReplay({ pluginDir: fixture, records: file, out: forced.w, force: true });
+    expect(forced.text().trim()).not.toBe('');
+
+    write({ ...rec.plugin, id: 'autre-jeu' });
+    await expect(runReplay({ pluginDir: fixture, records: file, out: sink().w })).rejects.toThrow(/ligne 2.*autre-jeu/);
+  });
 });
 
 describe('create-game', () => {
