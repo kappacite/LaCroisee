@@ -1,0 +1,12 @@
+{
+  "id": "tictactoe",
+  "name": "Morpion",
+  "version": "1.0.0",
+  "engineApi": "^1.0.0",
+  "players": { "min": 2, "max": 2 },
+  "durationMinutes": 5,
+  "description": "Alignez trois symboles sur une grille de 3x3.",
+  "tags": ["plateau"],
+  "entry": { "rules": "server/rules.js", "ui": "client/index.html" },
+  "thumbnail": "thumbnail.svg"
+}
