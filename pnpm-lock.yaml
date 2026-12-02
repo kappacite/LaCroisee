@@ -250,6 +250,9 @@ importers:
       '@webgames/sdk':
         specifier: workspace:*
         version: link:../sdk
+      semver:
+        specifier: ^7.8.6
+        version: 7.8.6
       ws:
         specifier: ^8.18.0
         version: 8.23.1
@@ -263,15 +266,24 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      '@types/semver':
+        specifier: ^7.8.0
+        version: 7.8.0
       '@types/ws':
         specifier: ^8.18.0
         version: 8.18.2
       '@types/yauzl':
         specifier: ^3.4.0
         version: 3.4.0
+      '@types/yazl':
+        specifier: ^3.3.1
+        version: 3.3.1
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      yazl:
+        specifier: ^3.3.1
+        version: 3.3.1
 
 packages:
 
