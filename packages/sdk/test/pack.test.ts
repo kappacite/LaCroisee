@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,9 @@ import { pack, PackError } from '../src/cli/pack.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/tictactoe', import.meta.url));
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'wg-pack-'));
+// inside packages/sdk (gitignored) so `@webgames/sdk` self-resolves from copies of the fixture
+const repoTmp = fileURLToPath(new URL('../.tmp-test-pack/', import.meta.url));
+afterAll(() => fs.rmSync(repoTmp, { recursive: true, force: true }));
 
 function readZip(file: string): Promise<Map<string, Buffer>> {
   return new Promise((resolve, reject) => {
@@ -62,4 +65,21 @@ describe('pack', () => {
     expect(err).toBeInstanceOf(PackError);
     expect(err.errors.length).toBeGreaterThan(0);
   });
+
+  it('copies a nested thumbnail', async () => {
+    fs.mkdirSync(repoTmp, { recursive: true });
+    const dir = fs.mkdtempSync(repoTmp);
+    fs.cpSync(fixture, dir, { recursive: true });
+    fs.mkdirSync(path.join(dir, 'img'));
+    fs.renameSync(path.join(dir, 'thumbnail.svg'), path.join(dir, 'img/t.svg'));
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ ...manifest, thumbnail: 'img/t.svg' }));
+    const { zipPath } = await pack(dir, { outDir: tmp(), skipChecks: true });
+    expect((await readZip(zipPath)).has('img/t.svg')).toBe(true);
+  });
+
+  it('packs the fixture with typecheck and tests enabled', async () => {
+    const { zipPath } = await pack(fixture, { outDir: tmp() });
+    expect(fs.existsSync(zipPath)).toBe(true);
+  }, 180_000);
 });

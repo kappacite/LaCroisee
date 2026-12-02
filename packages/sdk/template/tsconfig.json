@@ -8,7 +8,8 @@
     "lib": ["ES2023"],
     "noEmit": true,
     "skipLibCheck": true,
-    "types": []
+    "types": [],
+    "customConditions": ["source"]
   },
   "include": ["src"]
 }

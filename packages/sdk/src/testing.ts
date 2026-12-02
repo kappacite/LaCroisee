@@ -11,10 +11,19 @@ import {
   type PlayerId,
   type PlayerView,
 } from '@webgames/engine';
-import { isDeepStrictEqual } from 'node:util';
+
+// No node:util here: plugins typecheck this file from source with `types: []`.
+function isJson(x: unknown): boolean {
+  if (x === null || typeof x === 'string' || typeof x === 'boolean') return true;
+  if (typeof x === 'number') return Number.isFinite(x) && !Object.is(x, -0);
+  if (Array.isArray(x)) return Object.keys(x).length === x.length && x.every(isJson);
+  if (typeof x !== 'object') return false;
+  const proto = Object.getPrototypeOf(x);
+  return (proto === Object.prototype || proto === null) && Object.values(x).every(isJson);
+}
 
 function assertJson<T>(what: string, x: T): T {
-  if (!isDeepStrictEqual(JSON.parse(JSON.stringify(x) ?? 'null'), x)) {
+  if (!isJson(x)) {
     throw new Error(
       `${what} is not JSON-safe: use plain objects/arrays, numbers, strings, booleans and null (no Map/Set/Date/undefined/class instances)`,
     );

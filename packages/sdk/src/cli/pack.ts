@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { build } from 'esbuild';
 import yazl from 'yazl';
@@ -14,29 +15,23 @@ export class PackError extends Error {
 
 const FIXED_DATE = new Date(Date.UTC(2020, 0, 1));
 
-/** Find node_modules/.bin/<name> walking up from the given dirs. */
-function findBin(name: string, from: string[]): string | undefined {
-  const exts = process.platform === 'win32' ? ['.cmd'] : [''];
-  for (let dir of from) {
-    for (;;) {
-      for (const e of exts) {
-        const p = path.join(dir, 'node_modules', '.bin', name + e);
-        if (fs.existsSync(p)) return p;
-      }
-      const up = path.dirname(dir);
-      if (up === dir) break;
-      dir = up;
+/** Run a package's JS bin with the current node: no shell, so paths with spaces are safe. */
+function runCheck(pkg: string, bin: string, args: string[], cwd: string): void {
+  let entry: string | undefined;
+  for (const from of [path.join(cwd, 'noop.js'), import.meta.filename]) {
+    try {
+      const pj = createRequire(from).resolve(`${pkg}/package.json`);
+      const bins = (JSON.parse(fs.readFileSync(pj, 'utf8')) as { bin: Record<string, string> }).bin;
+      entry = path.join(path.dirname(pj), bins[bin]!);
+      break;
+    } catch {
+      // not resolvable from here: try the next location
     }
   }
-  return undefined;
-}
-
-function runCheck(name: string, args: string[], cwd: string): void {
-  const bin = findBin(name, [cwd, import.meta.dirname]);
-  if (!bin) throw new PackError([`${name} introuvable (node_modules/.bin)`]);
-  const r = spawnSync(bin, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32' });
+  if (!entry) throw new PackError([`${pkg} introuvable depuis ${cwd}`]);
+  const r = spawnSync(process.execPath, [entry, ...args], { cwd, encoding: 'utf8' });
   if (r.status !== 0) {
-    throw new PackError([`${name} ${args.join(' ')} a échoué :\n${r.stdout}${r.stderr}${r.error ?? ''}`]);
+    throw new PackError([`${bin} ${args.join(' ')} a échoué :\n${r.stdout}${r.stderr}${r.error ?? ''}`]);
   }
 }
 
@@ -86,8 +81,8 @@ export async function pack(
   if (errors.length || !uiEntry) throw new PackError(errors);
 
   if (!opts.skipChecks) {
-    runCheck('tsc', ['--noEmit', '-p', pluginDir], pluginDir);
-    runCheck('vitest', ['run'], pluginDir);
+    runCheck('typescript', 'tsc', ['--noEmit', '-p', pluginDir], pluginDir);
+    runCheck('vitest', 'vitest', ['run'], pluginDir);
   }
 
   const outDir = path.resolve(opts.outDir ?? path.join(pluginDir, 'out'));
@@ -106,6 +101,7 @@ export async function pack(
     fs.copyFileSync(path.join(uiDir, 'index.html'), path.join(stage, 'client/index.html'));
     // ponytail: only index.html is copied as static; other ui assets not supported yet
     fs.copyFileSync(manifestPath, path.join(stage, 'manifest.json'));
+    fs.mkdirSync(path.dirname(path.join(stage, manifest.thumbnail)), { recursive: true });
     fs.copyFileSync(path.join(pluginDir, manifest.thumbnail), path.join(stage, manifest.thumbnail));
 
     const names = ['manifest.json', 'server/rules.js', 'client/index.html', 'client/main.js', manifest.thumbnail];

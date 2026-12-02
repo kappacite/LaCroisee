@@ -3,5 +3,6 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: { conditions: ['source'] },
   ssr: { resolve: { conditions: ['source'] } },
-  test: { include: ['packages/*/test/**/*.test.ts', 'plugins-src/*/test/**/*.test.ts'] },
+  // vitest's default exclude already skips node_modules
+  test: { include: ['packages/*/test/**/*.test.ts', 'plugins-src/*/**/*.test.ts'] },
 });
