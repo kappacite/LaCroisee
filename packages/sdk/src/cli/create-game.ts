@@ -19,11 +19,13 @@ export async function createGame(o: { id: string; dir?: string; name?: string })
   for (const f of fs.readdirSync(target, { recursive: true, withFileTypes: true })) {
     if (!f.isFile()) continue;
     const p = path.join(f.parentPath, f.name);
-    // "__NAME__" (JSON, TS) becomes a string literal; the bare token only appears in HTML
-    const text = fs.readFileSync(p, 'utf8')
-      .replaceAll('__ID__', o.id)
-      .replaceAll('"__NAME__"', JSON.stringify(name))
-      .replaceAll('__NAME__', name.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]!));
+    // Single pass with a function replacer: `$` in the name is never a replacement pattern
+    // and inserted text is never rescanned. "__NAME__" (JSON, TS) becomes a string literal;
+    // the bare token only appears in HTML.
+    const text = fs.readFileSync(p, 'utf8').replace(/"__NAME__"|__NAME__|__ID__/g, (token) =>
+      token === '__ID__' ? o.id
+        : token === '"__NAME__"' ? JSON.stringify(name)
+        : name.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]!));
     fs.writeFileSync(p, text);
   }
   return target;

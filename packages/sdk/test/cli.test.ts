@@ -102,6 +102,15 @@ describe('create-game', () => {
     expect(html).toContain('<title>Jeu de l&#39;oie &quot;&lt;&amp;&gt;&quot;</title>');
   });
 
+  it('keeps $ patterns and placeholder-like text in the name literal', async () => {
+    const name = "Cash $' $& $$ __NAME__\\";
+    const folder = await createGame({ id: 'cash', dir: tmp(), name });
+    const parsed = parseManifest(JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8')));
+    expect(parsed.ok && parsed.manifest.name).toBe(name);
+    const main = fs.readFileSync(path.join(folder, 'ui/main.ts'), 'utf8');
+    expect(main).toContain(`textContent = ${JSON.stringify(name)};`);
+  });
+
   it('rejects invalid names without touching disk', async () => {
     const dir = path.join(tmp(), 'plugins');
     await expect(createGame({ id: 'ok', dir, name: '' })).rejects.toThrow(/nom invalide/);
