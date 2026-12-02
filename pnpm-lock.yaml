@@ -219,6 +219,9 @@ importers:
       semver:
         specifier: ^7.7.0
         version: 7.8.6
+      yauzl:
+        specifier: ^3.4.0
+        version: 3.4.0
       yazl:
         specifier: ^3.3.1
         version: 3.3.1
@@ -238,9 +241,6 @@ importers:
       '@types/yazl':
         specifier: ^3.3.1
         version: 3.3.1
-      yauzl:
-        specifier: ^3.4.0
-        version: 3.4.0
 
 packages:
 

@@ -19,6 +19,16 @@
       "types": "./dist/simulate.d.ts",
       "default": "./dist/simulate.js"
     },
+    "./plugin-zip": {
+      "source": "./src/plugin-zip.ts",
+      "types": "./dist/plugin-zip.d.ts",
+      "default": "./dist/plugin-zip.js"
+    },
+    "./cli": {
+      "source": "./src/cli/api.ts",
+      "types": "./dist/cli/api.d.ts",
+      "default": "./dist/cli/api.js"
+    },
     "./manifest": {
       "source": "./src/manifest.ts",
       "types": "./dist/manifest.d.ts",
@@ -30,14 +40,14 @@
     "semver": "^7.7.0",
     "zod": "^4.6.7",
     "esbuild": "^0.28.2",
+    "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/semver": "^7.7.0",
     "@types/yauzl": "^3.4.0",
-    "@types/yazl": "^3.3.1",
-    "yauzl": "^3.4.0"
+    "@types/yazl": "^3.3.1"
   },
   "bin": {
     "webgames": "./dist/cli/index.js"

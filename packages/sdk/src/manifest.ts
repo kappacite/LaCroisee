@@ -4,11 +4,13 @@ import { ENGINE_API_VERSION } from '@webgames/engine';
 
 // Security boundary: paths must stay inside the plugin folder.
 const SEGMENT = /^[A-Za-z0-9._-]+$/;
+export function isSafeRelativePath(p: string): boolean {
+  // Segment regex also rejects `\`, `%`, `:`, NUL/control chars, spaces; empty segments fail via `+`.
+  return !!p && !p.startsWith('/') && p.split('/').every((s) => s !== '.' && s !== '..' && SEGMENT.test(s));
+}
 const safePath = (exts: string[]) => z.string().superRefine((p, ctx) => {
   const bad = (m: string) => ctx.addIssue({ code: 'custom', message: m });
-  // Segment regex also rejects `\`, `%`, `:`, NUL/control chars, spaces; empty segments fail via `+`.
-  const segs = p.split('/');
-  if (!p || p.startsWith('/') || segs.some((s) => s === '.' || s === '..' || !SEGMENT.test(s))) {
+  if (!isSafeRelativePath(p)) {
     return bad('must be a relative POSIX path inside the plugin (no "..", ".", empty segments, "\\", "%", drive letters)');
   }
   if (!exts.some((e) => p.endsWith(e))) bad(`must end with ${exts.join(' or ')}`);
