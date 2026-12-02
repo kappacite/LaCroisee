@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import { isSafeRelativePath } from '@webgames/sdk/manifest';
 import { ZIP_LIMITS } from '@webgames/sdk/plugin-zip';
 import { z } from 'zod';
@@ -108,7 +109,7 @@ const MIME: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 const PLUGIN_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'self'";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'self'; sandbox allow-scripts; base-uri 'none'; form-action 'none'";
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'introuvable');
 
 function decode(s: string): string {
@@ -138,11 +139,11 @@ async function servePluginFile({ res, params }: Ctx, registry: PluginRegistry): 
     'content-length': st.size,
     'cache-control': 'public, max-age=31536000, immutable',
     'content-security-policy': PLUGIN_CSP,
-    'cross-origin-resource-policy': 'same-origin',
+    // sandboxed iframe (opaque origin): subresources are cross-origin, files are public and fetched without credentials
+    'cross-origin-resource-policy': 'cross-origin',
+    'access-control-allow-origin': '*',
   });
-  const stream = fs.createReadStream(file);
-  stream.on('error', () => res.destroy());
-  stream.pipe(res);
+  pipeline(fs.createReadStream(file), res, () => undefined); // destroys the file stream if the client aborts
   return undefined;
 }
 

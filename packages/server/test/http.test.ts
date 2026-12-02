@@ -4,7 +4,7 @@ import path from 'node:path';
 import type http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { pack } from '@webgames/sdk/cli';
 import { createRegistry, type PluginRegistry } from '../src/plugins/registry.js';
 import { createRoomService } from '../src/rooms/rooms.js';
@@ -104,7 +104,9 @@ describe('plugin files', () => {
     expect(r.headers.get('content-type')).toBe('text/html; charset=utf-8');
     expect(r.headers.get('content-security-policy')).toContain("connect-src 'none'");
     expect(r.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
-    expect(r.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(r.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+    expect(r.headers.get('access-control-allow-origin')).toBe('*');
+    expect(r.headers.get('content-security-policy')).toContain('sandbox allow-scripts');
     await r.text();
     for (const p of ['server/rules.js', 'manifest.json', '..%2fmanifest.json', 'client/%2e%2e/manifest.json', 'client/nope.js', 'client']) {
       expect((await fetch(`${base}/plugins/tictactoe/1.0.0/${p}`)).status, p).toBe(404);
@@ -112,6 +114,32 @@ describe('plugin files', () => {
     expect((await fetch(`${base}/plugins/nope/1.0.0/client/index.html`)).status).toBe(404);
     const thumb = reg.get('tictactoe', '1.0.0')!.manifest.thumbnail;
     expect((await fetch(`${base}/plugins/tictactoe/1.0.0/${thumb}`)).status).toBe(200);
+  });
+});
+
+describe('plugin files streaming', () => {
+  it('closes the read stream when the client aborts', async () => {
+    await setup();
+    fs.writeFileSync(path.join(reg.pluginDir('tictactoe', '1.0.0'), 'client', 'big.js'), Buffer.alloc(20 * 1024 * 1024, 97));
+    const streams: fs.ReadStream[] = [];
+    const orig = fs.createReadStream;
+    const spy = vi.spyOn(fs, 'createReadStream').mockImplementation(((...a: Parameters<typeof orig>) => {
+      const s = orig(...a);
+      streams.push(s);
+      return s;
+    }) as typeof orig);
+    try {
+      const r = await fetch(`${base}/plugins/tictactoe/1.0.0/client/big.js`);
+      const reader = r.body!.getReader();
+      await reader.read();
+      await reader.cancel();
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline && !streams.every((s) => s.destroyed)) await new Promise((r2) => setTimeout(r2, 20));
+      expect(streams).toHaveLength(1);
+      expect(streams[0]!.destroyed).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
