@@ -53,7 +53,7 @@ import { connect, type GameClient } from '@webgames/sdk/client';
 
 export function mount(root: HTMLElement, client: GameClient<View>): void {
   client.onView((pv, me) => { /* pv.view, pv.active, pv.result */ });
-  client.onError((e) => { /* afficher e.message dans un .wg-toast */ });
+  client.onError((e) => { /* afficher e.message dans un .wg-toast (raison de ctx.invalid ; message générique pour les autres refus) */ });
 }
 const app = typeof document === 'undefined' ? null : document.getElementById('app');
 if (app) mount(app, connect<View>());

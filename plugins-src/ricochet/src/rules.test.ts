@@ -196,6 +196,8 @@ describe('ricochet rules', () => {
     const m = newMatch();
     const r = m.tryAct('1', 'draw', {});
     expect(!r.ok && r.error.code).toBe('NOT_ACTIVE');
+    const ghost = m.tryAct('9', 'draw', {});
+    expect(!ghost.ok && ghost.error.code).toBe('NOT_ACTIVE');
   });
 
   it('filtered view', () => {

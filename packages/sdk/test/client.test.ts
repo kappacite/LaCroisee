@@ -128,6 +128,15 @@ describe('connect', () => {
     send({ wg: 1, type: 'error', code: 'ACTION_REJECTED', message: 'Action refusée.', detail });
     expect(e).toHaveBeenCalledWith({ code: 'ACTION_REJECTED', message: 'Ce mot est sur la grille', detail });
   });
+
+  it('keeps the generic message for engine rejections', () => {
+    const { send, client } = setup();
+    const e = vi.fn();
+    client.onError(e);
+    const detail = { code: 'NOT_ACTIVE', message: 'player 0 is not active' };
+    send({ wg: 1, type: 'error', code: 'ACTION_REJECTED', message: 'Action refusée.', detail });
+    expect(e).toHaveBeenCalledWith({ code: 'ACTION_REJECTED', message: 'Action refusée.', detail });
+  });
 });
 
 describe('guards', () => {

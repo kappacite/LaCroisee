@@ -11,6 +11,7 @@ Debian avec Docker Engine et le plugin `docker compose`, nginx en reverse proxy 
 
 ## 3. Démarrer
 `docker compose up -d --build` : le service écoute sur `127.0.0.1:3000`, accessible seulement au nginx local. Ricochet et Murmures sont installés au démarrage.
+L'image fixe `TRUST_PROXY=1` : gardez toujours le binding `127.0.0.1` derrière le proxy ; sans proxy (conteneur exposé directement), mettez `TRUST_PROXY=0`, sinon un `X-Forwarded-For` forgé contourne la limite de débit admin.
 
 ## 4. nginx
 À placer dans `/etc/nginx/conf.d/la-croisee.conf` (contexte `http`, requis par `limit_req_zone`).

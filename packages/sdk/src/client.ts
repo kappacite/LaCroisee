@@ -56,8 +56,8 @@ export function connect<V = unknown>(opts: { win?: Window; parent?: Window } = {
         break;
       case 'error': {
         const { code, detail } = m;
-        const d = detail as { message?: unknown } | null;
-        const message = typeof d?.message === 'string' ? d.message : m.message;
+        const d = detail as { code?: unknown; message?: unknown } | null;
+        const message = d?.code === 'INVALID_MOVE' && typeof d.message === 'string' ? d.message : m.message;
         for (const cb of [...errCbs]) cb({ code, message, detail });
         break;
       }
