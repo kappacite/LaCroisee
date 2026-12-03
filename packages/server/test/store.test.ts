@@ -74,6 +74,16 @@ function runStoreContract(name: string, factory: () => RoomStore): void {
       expect(s.getRoom('A')).toMatchObject({ status: 'finished', result: { winners: ['0'] }, updatedAt: 9 });
     });
 
+    it('payload round-trips: null stays null, undefined stays undefined', () => {
+      open();
+      s.createRoom(room('P'));
+      s.commitAction('P', { player: '0', name: 'n', payload: null }, match(1), 'playing', null, 2);
+      s.commitAction('P', { player: '0', name: 'u', payload: undefined }, match(2), 'playing', null, 3);
+      const [n, u] = s.getActions('P');
+      expect(n?.payload).toBeNull();
+      expect(u?.payload).toBeUndefined();
+    });
+
     it('commitAction logs in order and is atomic on duplicate seq', () => {
       open();
       s.createRoom(room('A'));

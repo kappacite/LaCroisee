@@ -138,13 +138,13 @@ export function createSqliteStore(file: string): RoomStore {
     commitAction: (code, action, match, status, result, now) => {
       tx(() => {
         need(code);
-        insAction.run(code, match.seq, action.player, action.name, json(action.payload));
+        insAction.run(code, match.seq, action.player, action.name, action.payload === undefined ? null : JSON.stringify(action.payload));
         updRoom.run(status, json(match), json(result), now, code);
       });
     },
     getActions: (code) =>
       (selActions.all(code) as Row[]).map(
-        (r): LoggedAction => ({ player: r['player'] as string, name: r['name'] as string, payload: parse<unknown>(r['payload']) ?? undefined }),
+        (r): LoggedAction => ({ player: r['player'] as string, name: r['name'] as string, payload: typeof r['payload'] === 'string' ? (JSON.parse(r['payload']) as unknown) : undefined }),
       ),
     listFinished: (pluginId) =>
       ((pluginId === undefined ? selFinished.all() : selFinishedBy.all(pluginId)) as Row[]).map(toRoom),
