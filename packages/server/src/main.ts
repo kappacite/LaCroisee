@@ -79,7 +79,13 @@ export async function startServer(
       if (n > 0) log('info', 'purge: salons abandonnés supprimés', { count: n });
     };
     purge();
-    timer = setInterval(purge, PURGE_EVERY_MS);
+    timer = setInterval(() => {
+      try {
+        purge();
+      } catch (e) {
+        log('error', 'purge: échec', { error: e instanceof Error ? e.message : String(e) });
+      }
+    }, PURGE_EVERY_MS);
     timer.unref();
 
     const rooms = createRoomService({ store, registry, now, log: legacy });
