@@ -38,7 +38,8 @@ describe('words', () => {
   it('normalize strips accents, case and surrounding spaces', () => {
     expect(normalize('  ÉCOLE ')).toBe('ecole');
     expect(normalize('Forêt')).toBe('foret');
-    expect(normalize('Cœur')).toBe('cœur');
+    expect(normalize('Cœur')).toBe('coeur');
+    expect(normalize('Æther')).toBe('aether');
   });
 });
 
@@ -89,6 +90,7 @@ describe('murmures rules', () => {
     expect(msg(m.tryAct(capA, 'clue', { word: ` ${grid} `, count: 1 }))).toBe('Ce mot est sur la grille');
     expect(msg(m.tryAct(capA, 'clue', { word: 'deux mots', count: 1 }))).toBe('Un seul mot, sans espace');
     expect(msg(m.tryAct(capA, 'clue', { word: '', count: 1 }))).toBe('Un seul mot, sans espace');
+    expect(msg(m.tryAct(capA, 'clue', { word: '-', count: 1 }))).toBe('Un seul mot, sans espace');
     expect(msg(m.tryAct(capA, 'clue', { word: 'a'.repeat(31), count: 1 }))).toBe('Un seul mot, sans espace');
     expect(msg(m.tryAct(capA, 'clue', { word: 'chose', count: 0 }))).toBe('Le chiffre va de 1 à 9');
     expect(msg(m.tryAct(capA, 'clue', { word: 'chose', count: 10 }))).toBe('Le chiffre va de 1 à 9');
@@ -100,6 +102,13 @@ describe('murmures rules', () => {
     expect(m.state.log.at(-1)).toBe("Indice de l'équipe Ambre : Arc-en-ciel 2");
     // active guesser trying to give a clue
     expect(msg(m.tryAct(guessA[0]!, 'clue', { word: 'chose', count: 1 }))).toBe('Seul ton capitaine donne l\'indice');
+  });
+
+  it('ligatures: « coeur » is refused when « cœur » is on the grid', () => {
+    const m = newMatch();
+    const s = force(m);
+    s.words[3] = 'cœur';
+    expect(msg(m.tryAct(roles(s).capA, 'clue', { word: 'coeur', count: 1 }))).toBe('Ce mot est sur la grille');
   });
 
   it('a revealed grid word may be used as a clue', () => {

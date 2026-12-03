@@ -1,6 +1,6 @@
-/** NFD, strips diacritics, lowercase, trim: « Forêt » → « foret ». */
+/** NFD, strips diacritics, lowercase, expands œ/æ, trim: « Forêt » → « foret », « Cœur » → « coeur ». */
 export function normalize(w: string): string {
-  return w.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  return w.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').trim();
 }
 
 // Common French nouns, hand-picked: objects, animals, places, nature. Never « indice » (see legalActions).

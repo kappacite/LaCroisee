@@ -94,7 +94,7 @@ export default defineGame({
       apply(s, { word, count }, ctx) {
         if (ctx.player !== s.captains[s.turn]) ctx.invalid("Seul ton capitaine donne l'indice");
         const w = word.trim();
-        if (!/^[\p{L}-]{1,30}$/u.test(w)) ctx.invalid('Un seul mot, sans espace');
+        if (!/^\p{L}[\p{L}-]{0,29}$/u.test(w)) ctx.invalid('Un seul mot, sans espace');
         const n = normalize(w);
         if (s.words.some((g, i) => !s.revealed[i] && normalize(g) === n)) ctx.invalid('Ce mot est sur la grille');
         if (count < 1 || count > 9) ctx.invalid('Le chiffre va de 1 à 9');
