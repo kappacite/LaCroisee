@@ -3,7 +3,8 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import type { ServerConfig } from '../config.js';
 import { LIMITS } from '../limits.js';
-import { RoomError, type RoomErrorCode, type RoomService } from '../rooms/rooms.js';
+import { ROOM_MESSAGES } from '../rooms/messages.js';
+import { RoomError, type RoomService } from '../rooms/rooms.js';
 import { parseClientMessage, type ServerMessage } from './protocol.js';
 
 export interface WsDeps {
@@ -13,21 +14,6 @@ export interface WsDeps {
   authTimeoutMs?: number;
   pingIntervalMs?: number;
 }
-
-/** Fixed client-facing texts: RoomError.message may carry internals and is never sent. */
-const MESSAGES: Record<RoomErrorCode, string> = {
-  INVALID_NAME: 'Pseudo invalide.',
-  BAD_TOKEN: 'Jeton invalide.',
-  NOT_HOST: "Seul l'hôte peut faire cela.",
-  NO_SUCH_PLUGIN: 'Jeu introuvable.',
-  NO_SUCH_ROOM: 'Salon introuvable.',
-  ROOM_FULL: 'Le salon est complet.',
-  ALREADY_STARTED: 'La partie a déjà commencé.',
-  NOT_ENOUGH_PLAYERS: 'Pas assez de joueurs.',
-  NOT_STARTED: "La partie n'a pas commencé.",
-  ACTION_REJECTED: 'Action refusée.',
-  RULES_UNAVAILABLE: 'Les règles du jeu sont indisponibles.',
-};
 
 export function attachWebSocket(server: http.Server, deps: WsDeps): { close(): Promise<void> } {
   const { rooms, config } = deps;
@@ -98,7 +84,7 @@ export function attachWebSocket(server: http.Server, deps: WsDeps): { close(): P
     };
     const failure = (e: unknown) => {
       if (e instanceof RoomError) {
-        fail(e.code, MESSAGES[e.code], e.code === 'ACTION_REJECTED' ? e.detail : undefined);
+        fail(e.code, ROOM_MESSAGES[e.code], e.code === 'ACTION_REJECTED' ? e.detail : undefined);
       } else {
         log('ws: erreur interne', e);
         fail('INTERNAL', 'Erreur interne.');

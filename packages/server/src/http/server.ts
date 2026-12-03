@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { InstallError } from '../plugins/installer.js';
+import { ROOM_MESSAGES } from '../rooms/messages.js';
 import { RoomError, type RoomErrorCode } from '../rooms/rooms.js';
 import { buildRoutes, HttpError, type HttpDeps } from './routes.js';
 
@@ -26,7 +27,7 @@ const INSTALL_STATUS: Record<InstallError['code'], number> = {
 /** The one place where errors become HTTP responses. Unknown errors never leak their message. */
 function toHttpError(e: unknown, log: (m: string, d?: unknown) => void): HttpError {
   if (e instanceof HttpError) return e;
-  if (e instanceof RoomError) return new HttpError(ROOM_STATUS[e.code], e.code, e.message);
+  if (e instanceof RoomError) return new HttpError(ROOM_STATUS[e.code], e.code, ROOM_MESSAGES[e.code]);
   if (e instanceof InstallError) return new HttpError(INSTALL_STATUS[e.code], e.code, e.message, { errors: e.errors });
   log('http: erreur interne', e);
   return new HttpError(500, 'INTERNAL', 'erreur interne');

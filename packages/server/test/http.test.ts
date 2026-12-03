@@ -89,6 +89,13 @@ describe('public API', () => {
     expect((await fetch(`${base}/api/rooms/%E0%A4%A`)).status).toBe(404);
   });
 
+  it('room errors carry a fixed message, never the internal one', async () => {
+    await setup();
+    const r = await fetch(`${base}/api/rooms/ZZZZZZZZ`);
+    const body = (await r.json()) as { error: { code: string; message: string } };
+    expect(body.error).toEqual({ code: 'NO_SUCH_ROOM', message: 'Salon introuvable.' });
+  });
+
   it('oversized JSON body -> 413', async () => {
     await setup();
     const r = await fetch(`${base}/api/rooms`, json({ pluginId: 'tictactoe', name: 'x'.repeat(20 * 1024) }));
