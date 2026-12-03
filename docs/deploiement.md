@@ -13,6 +13,7 @@ Debian avec Docker Engine et le plugin `docker compose`, nginx en reverse proxy 
 `docker compose up -d --build` : le service écoute sur `127.0.0.1:3000`, accessible seulement au nginx local. Ricochet et Murmures sont installés au démarrage.
 
 ## 4. nginx
+À placer dans `/etc/nginx/conf.d/la-croisee.conf` (contexte `http`, requis par `limit_req_zone`).
 ```nginx
 limit_req_zone $binary_remote_addr zone=lc_api:10m rate=10r/s;
 limit_conn_zone $binary_remote_addr zone=lc_conn:10m;
@@ -35,6 +36,10 @@ server {
     location /ws {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
+        # un proxy_set_header ici annule ceux du bloc server : on les répète
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_read_timeout 1h;
