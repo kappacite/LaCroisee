@@ -47,8 +47,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const P1 = [{ id: '0', name: 'Alex' }];
+const frame = (conn: GameConnection, players = P1, version = '1.0.0') => (
+  <PluginFrame pluginId="p" version={version} entry="index.html" me="s1" players={players} connection={conn} />
+);
 function mount(conn: GameConnection) {
-  act(() => root.render(<PluginFrame pluginId="p" version="1.0.0" entry="index.html" me="s1" connection={conn} />));
+  act(() => root.render(frame(conn)));
   const iframe = host.querySelector('iframe')!;
   const post = vi.spyOn(iframe.contentWindow!, 'postMessage').mockImplementation(() => {});
   const send = (data: unknown, source: unknown = iframe.contentWindow) =>
@@ -136,6 +140,26 @@ test('démontage : écouteurs retirés', () => {
 test('remount si la version change', () => {
   const { conn } = fakeConn();
   const { iframe } = mount(conn);
-  act(() => root.render(<PluginFrame pluginId="p" version="2.0.0" entry="index.html" me="s1" connection={conn} />));
+  act(() => root.render(frame(conn, P1, '2.0.0')));
   expect(host.querySelector('iframe')).not.toBe(iframe);
+});
+
+test('init contient players ; changement après ready -> nouvel init, sans remount', () => {
+  const { conn } = fakeConn();
+  const { iframe, post, send } = mount(conn);
+  send({ wg: 1, type: 'ready' });
+  expect(post.mock.calls[0]![0]).toMatchObject({ type: 'init', players: P1 });
+  const p2 = [...P1, { id: '1', name: 'Sacha' }];
+  act(() => root.render(frame(conn, p2)));
+  expect(host.querySelector('iframe')).toBe(iframe);
+  const last = post.mock.calls.at(-1)![0] as { type: string; players: unknown };
+  expect(last).toMatchObject({ type: 'init', players: p2 });
+  expect(post).toHaveBeenCalledTimes(2);
+});
+
+test('players change avant ready : pas de message', () => {
+  const { conn } = fakeConn();
+  const { post } = mount(conn);
+  act(() => root.render(frame(conn, [])));
+  expect(post).not.toHaveBeenCalled();
 });

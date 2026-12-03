@@ -93,6 +93,25 @@ describe('connect', () => {
     expect(doc.documentElement.dataset.theme).toBe('light');
   });
 
+  it('exposes players and nameOf', () => {
+    const { send, client } = setup();
+    expect(client.players).toEqual([]);
+    const players = [{ id: '0', name: 'Alex' }, { id: '1', name: 'Sacha' }];
+    send({ wg: 1, type: 'init', me: '0', theme: 'light', players });
+    expect(client.players).toEqual(players);
+    expect(client.nameOf('1')).toBe('Sacha');
+    expect(client.nameOf('7')).toBe('Joueur 8');
+  });
+
+  it('ignores init with a 25-char name; init without players still works', () => {
+    const { send, client } = setup();
+    send({ wg: 1, type: 'init', me: '0', theme: 'light', players: [{ id: '0', name: 'x'.repeat(25) }] });
+    expect(client.me).toBeNull();
+    send({ wg: 1, type: 'init', me: '0', theme: 'light' });
+    expect(client.me).toBe('0');
+    expect(client.players).toEqual([]);
+  });
+
   it('delivers errors', () => {
     const { send, client } = setup();
     const e = vi.fn();

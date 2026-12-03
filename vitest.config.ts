@@ -5,7 +5,7 @@ export default defineConfig({
   ssr: { resolve: { conditions: ['source'] } },
   // vitest's default exclude already skips node_modules
   test: {
-    include: ['packages/*/test/**/*.test.{ts,tsx}', 'plugins-src/*/**/*.test.ts'],
+    include: ['packages/*/test/**/*.test.{ts,tsx}', 'plugins-src/*/**/*.test.{ts,tsx}'],
     globalSetup: ['packages/server/test/global-setup.ts'],
   },
 });
