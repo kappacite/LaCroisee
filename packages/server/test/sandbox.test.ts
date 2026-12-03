@@ -336,3 +336,13 @@ export default { setup: () => ({ keys, con, frozen: Object.isFrozen(console), ou
     expect(await codeOf(s.createMatch(1, 's'))).toBe('CRASHED');
   });
 });
+
+describe('symlinked paths', () => {
+  it('loads rules reached through a symlinked directory', async () => {
+    const real = fs.mkdtempSync(path.join(tmp, 'real-'));
+    const link = path.join(tmp, 'link');
+    fs.symlinkSync(real, link, 'junction');
+    fs.writeFileSync(path.join(real, 'rules.mjs'), fs.readFileSync(evil('')));
+    expect(await goOnce(sandbox(path.join(link, 'rules.mjs')))).toBe('SUCCESS');
+  });
+});

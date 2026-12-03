@@ -8,6 +8,7 @@
 // ponytail: result size is capped in the child (LIMITS.sandboxMaxMessageBytes) because built-in fork IPC cannot be
 // capped on this side; a length-prefixed custom pipe is the upgrade path if the child itself is not trusted to cap.
 import { fork, type ChildProcess } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ActionIntent, ApplyResult, MatchState, PlayerId, PlayerView } from '@webgames/engine';
@@ -52,14 +53,24 @@ const Reply = z.union([
 ]);
 type Reply = z.infer<typeof Reply>;
 
+// a missing file stays as is: it fails at load (LOAD_FAILED) rather than throwing here
+const real = (p: string) => {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
 export function createSandbox(opts: {
   rulesPath: string;
   runnerPath: string;
   callTimeoutMs?: number;
   memoryMb?: number;
 }): RulesSandbox {
-  const rulesPath = resolve(opts.rulesPath);
-  const runnerPath = resolve(opts.runnerPath);
+  // the ESM loader realpaths the rules URL: resolve symlinks so the fs-read grant and import hook match
+  const rulesPath = real(resolve(opts.rulesPath));
+  const runnerPath = real(resolve(opts.runnerPath));
   const hookPath = join(dirname(runnerPath), 'block-imports.mjs');
   const timeoutMs = opts.callTimeoutMs ?? LIMITS.sandboxCallMs;
   const memoryMb = opts.memoryMb ?? LIMITS.sandboxMemoryMb;
