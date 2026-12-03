@@ -237,3 +237,66 @@ test('bascule de thème : système -> clair -> sombre', async () => {
   await click(b);
   expect(document.documentElement.dataset.theme).toBeUndefined();
 });
+
+test('catalogue en échec ou illisible -> message + Réessayer', async () => {
+  vi.mocked(api.catalog).mockRejectedValueOnce(new ApiError(0, 'NETWORK', 'x'));
+  await render('/');
+  expect(el.querySelector('[role="alert"]')!.textContent).toMatch(/serveur/);
+  vi.mocked(api.catalog).mockResolvedValueOnce({ oops: true } as never);
+  await click(button('Réessayer'));
+  expect(el.querySelector('[role="alert"]')!.textContent).toContain('illisible');
+  await click(button('Réessayer'));
+  expect(el.querySelector('[role="alert"]')).toBeNull();
+  expect(el.textContent).toContain('Morpion');
+});
+
+test('Annuler ferme le dialogue via close()', async () => {
+  const original = HTMLDialogElement.prototype.close;
+  const close = vi.fn();
+  HTMLDialogElement.prototype.close = close;
+  try {
+    await render('/');
+    await click(button('Créer un salon'));
+    await click(button('Annuler'));
+    expect(close).toHaveBeenCalled();
+    expect(el.querySelector('dialog')).toBeNull();
+  } finally {
+    HTMLDialogElement.prototype.close = original;
+  }
+});
+
+test('stockage en panne : le formulaire ne reste pas bloqué', async () => {
+  vi.mocked(api.createRoom).mockRejectedValue(new ApiError(404, 'NO_SUCH_PLUGIN', 'Jeu introuvable.'));
+  const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceeded');
+  });
+  await render('/');
+  await click(button('Créer un salon'));
+  type(byLabel('Ton pseudo'), 'Camille');
+  await click(button('Créer le salon'));
+  set.mockRestore();
+  expect(el.querySelector('[role="alert"]')!.textContent).toBe('Jeu introuvable.');
+  expect(button('Créer le salon')!.disabled).toBe(false);
+});
+
+test('repli du presse-papiers : lien sélectionné une seule fois', async () => {
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  const select = vi.spyOn(HTMLInputElement.prototype, 'select');
+  saveSession(CODE, { token: 't0', seat: '0' });
+  await render(`/r/${CODE}`);
+  fc.emit('lobby', lobbyInfo([host]));
+  await click(button('Copier le lien'));
+  expect(el.querySelector<HTMLInputElement>('.lobby__link')!.value).toBe(`${location.origin}/r/${CODE}`);
+  fc.emit('lobby', lobbyInfo([host, guest]));
+  expect(select).toHaveBeenCalledTimes(1);
+});
+
+test('barre de partie : Quitter ramène au catalogue', async () => {
+  saveSession(CODE, { token: 't0', seat: '0' });
+  await render(`/r/${CODE}`);
+  fc.emit('lobby', lobbyInfo([host, guest], 'playing'));
+  const quit = [...el.querySelectorAll('a')].find((a) => a.textContent === 'Quitter')!;
+  await click(quit);
+  expect(location.pathname).toBe('/');
+  expect(el.querySelector('iframe')).toBeNull();
+});

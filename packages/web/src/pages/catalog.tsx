@@ -45,6 +45,12 @@ function NameDialog({ game, onClose }: { game: CatalogEntry; onClose: () => void
     if (typeof d.showModal === 'function') d.showModal();
     else d.setAttribute('open', '');
   }, []);
+  // close() natif : le navigateur rend le focus au bouton qui a ouvert le dialogue.
+  function cancel() {
+    const d = ref.current;
+    if (d && typeof d.close === 'function') d.close();
+    onClose();
+  }
   async function create(name: string) {
     const r = await api.createRoom(game.id, name);
     saveSession(r.code, { token: r.token, seat: r.seat });
@@ -53,7 +59,7 @@ function NameDialog({ game, onClose }: { game: CatalogEntry; onClose: () => void
   return (
     <dialog ref={ref} className="wg-card name-dialog" aria-label={`Nouveau salon de ${game.name}`} onClose={onClose}>
       <h2>Nouveau salon de {game.name}</h2>
-      <NameForm submitLabel="Créer le salon" onSubmit={create} onCancel={onClose} />
+      <NameForm submitLabel="Créer le salon" onSubmit={create} onCancel={cancel} />
     </dialog>
   );
 }
@@ -94,9 +100,15 @@ export function CatalogPage() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState<CatalogEntry | null>(null);
 
-  useEffect(() => {
-    api.catalog().then(setGames, (e: unknown) => setError(errorMessage(e)));
-  }, []);
+  function load() {
+    setError(null);
+    setGames(null);
+    api.catalog().then(
+      (list) => (Array.isArray(list) ? setGames(list) : setError('Le catalogue reçu est illisible.')),
+      (e: unknown) => setError(errorMessage(e)),
+    );
+  }
+  useEffect(load, []);
 
   return (
     <>
@@ -107,7 +119,14 @@ export function CatalogPage() {
         </div>
         <JoinByCode />
       </section>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div className="catalog-error">
+          <p role="alert">{error}</p>
+          <Button type="button" variant="ghost" onClick={load}>
+            Réessayer
+          </Button>
+        </div>
+      )}
       {!error && games === null && <p className="muted">Chargement…</p>}
       {games?.length === 0 && <p className="muted">Aucun jeu installé pour l'instant.</p>}
       {games && games.length > 0 && (

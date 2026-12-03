@@ -15,6 +15,8 @@
   --wg-game-2: #2F6FEB;
   --wg-game-3: #F2B705;
   --wg-game-4: #1F9D55;
+  --wg-game-ink: #000000; /* >= 4.5:1 on all four game colours */
+  --wg-backdrop: rgba(20,30,50,.45);
   --wg-radius: 14px;
   --wg-radius-sm: 10px;
   --wg-space-1: 4px;
@@ -28,6 +30,7 @@
 }
 
 [data-theme="dark"] {
+  --wg-backdrop: rgba(0,0,0,.6);
   --wg-bg: #12161F;
   --wg-surface: #1B2130;
   --wg-text: #EEF1F7;
@@ -42,6 +45,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --wg-backdrop: rgba(0,0,0,.6);
     --wg-bg: #12161F;
     --wg-surface: #1B2130;
     --wg-text: #EEF1F7;

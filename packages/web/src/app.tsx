@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { CatalogPage } from './pages/catalog';
 import { RoomPage } from './pages/room';
-import { navigate, useRoute } from './router';
+import { useRoute } from './router';
 import { setThemePreference } from './theme';
+import { Link } from './ui/link';
 
 function Logo() {
   return (
@@ -12,20 +13,6 @@ function Logo() {
       <rect x="1" y="15" width="12" height="12" rx="3" fill="#F2B705" />
       <rect x="15" y="15" width="12" height="12" rx="3" fill="#1F9D55" />
     </svg>
-  );
-}
-
-export function Link({ to, children }: { to: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={to}
-      onClick={(e) => {
-        e.preventDefault();
-        navigate(to);
-      }}
-    >
-      {children}
-    </a>
   );
 }
 

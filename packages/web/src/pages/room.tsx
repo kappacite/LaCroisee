@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { CodeTiles } from '../ui/code-tiles';
 import { NameForm } from '../ui/name-form';
+import { Link } from '../ui/link';
 import { useToast } from '../ui/toast';
 
 /** `pack` impose entry.ui === 'client/index.html'. */
@@ -46,6 +47,9 @@ function JoinForm({ code, onJoined }: { code: string; onJoined: (s: Session) => 
   );
 }
 
+// Ref callback stable (module) : React ne l'appelle qu'au montage, la sélection n'est pas refaite à chaque rendu.
+const selectOnce = (el: HTMLInputElement | null) => el?.select();
+
 function Lobby(props: { lobby: LobbyInfo; me: string; conn: GameConnection; toast: (m: string) => void }) {
   const { lobby, me, conn, toast } = props;
   const [manualLink, setManualLink] = useState(false);
@@ -74,7 +78,7 @@ function Lobby(props: { lobby: LobbyInfo; me: string; conn: GameConnection; toas
           </Button>
         </div>
         {manualLink && (
-          <input className="lobby__link" readOnly value={link} aria-label="Lien du salon" ref={(el) => el?.select()} />
+          <input className="lobby__link" readOnly value={link} aria-label="Lien du salon" ref={selectOnce} />
         )}
       </section>
       <Card className="lobby__players">
@@ -159,12 +163,15 @@ export function RoomPage({ code }: { code: string }) {
     return (
       <div className="game-page">
         <header className="game-bar">
-          <strong>{lobby.plugin.name}</strong>
-          <span className="muted">Salon {lobby.code}</span>
+          <strong className="game-bar__name">{lobby.plugin.name}</strong>
+          <span className="muted game-bar__code">Salon {lobby.code}</span>
           <span className="game-bar__state">
             <span className={`dot dot--${state}`} aria-hidden="true" />
             {STATE_LABEL[state]}
           </span>
+          <Link to="/" className="game-bar__quit">
+            Quitter
+          </Link>
         </header>
         <ReconnectBanner state={state} />
         <PluginFrame
