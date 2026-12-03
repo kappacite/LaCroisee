@@ -48,7 +48,7 @@ function Panel({ token, onLogout, onDenied }: { token: string; onLogout: () => v
     if (e instanceof ApiError && (e.status === 401 || e.status === 429)) onDenied(e);
     else setError({ message: errorMessage(e), errors: e instanceof ApiError ? e.errors : undefined });
   }
-  const refresh = () => api.admin.list(token).then((l) => setPlugins(l), onDenied);
+  const refresh = () => api.admin.list(token).then((l) => setPlugins(l), fail);
   useEffect(() => void refresh(), []);
 
   async function upload(file: File | undefined) {
@@ -72,7 +72,7 @@ function Panel({ token, onLogout, onDenied }: { token: string; onLogout: () => v
     setBusy(true);
     try {
       await api.admin.setStatus(token, p.id, p.version, status);
-      setPlugins((l) => l && l.map((x) => (x === p ? { ...x, status } : x)));
+      setPlugins((l) => l && l.map((x) => (x.id === p.id && x.version === p.version ? { ...x, status } : x)));
     } catch (e) {
       if (e instanceof ApiError && (e.status === 401 || e.status === 429)) onDenied(e);
       else say(errorMessage(e));
@@ -122,7 +122,7 @@ function Panel({ token, onLogout, onDenied }: { token: string; onLogout: () => v
       )}
       <h2>Jeux installés</h2>
       {plugins === null ? (
-        <p className="muted">Chargement…</p>
+        error ? null : <p className="muted">Chargement…</p>
       ) : plugins.length === 0 ? (
         <p className="muted">Aucun plugin installé.</p>
       ) : (

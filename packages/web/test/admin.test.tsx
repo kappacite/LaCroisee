@@ -126,3 +126,10 @@ test('se déconnecter efface le jeton', async () => {
   expect(sessionStorage.getItem('wg:admin')).toBeNull();
   expect(el.querySelector('input[type="password"]')).not.toBeNull();
 });
+
+test('échec 500 du chargement : carte d’erreur, pas de chargement infini', async () => {
+  vi.mocked(api.admin.list).mockRejectedValue(new ApiError(500, 'INTERNAL', 'Erreur serveur'));
+  await login();
+  expect(el.querySelector('.admin-error')!.textContent).toContain('Erreur serveur');
+  expect(el.textContent).not.toContain('Chargement…');
+});
