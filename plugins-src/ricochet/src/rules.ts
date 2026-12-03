@@ -42,6 +42,7 @@ export default defineGame({
   setup(ctx): State {
     const { hands, rest } = deal(ctx.random.shuffle(buildDeck()), ctx.players, 7);
     // flip until a digit; specials flipped meanwhile go under the draw pile
+    // terminates: at most 70 cards dealt leaves >= 38, of which at most 32 are non-digits
     let first = rest.pop()!;
     while (!isDigit(first)) {
       rest.unshift(first);
@@ -68,11 +69,13 @@ export default defineGame({
         const c = hand[i]!;
         if (!canPlay(c, top(s), s.color)) ctx.invalid(`Cette carte ne se pose pas sur ${label(top(s))}`);
         if (c.color === null && !color) ctx.invalid('Choisis une couleur pour le joker');
+        if (c.color !== null && color) ctx.invalid('Pas de couleur à choisir pour cette carte');
         hand.splice(i, 1);
         s.pile.discard.push(c);
         s.color = c.color ?? color!;
         s.phase = 'play';
         s.drawnId = null;
+        // a winning +2 / joker+4 inflicts no penalty: the game simply ends
         if (hand.length === 0) {
           s.winner = ctx.player;
           return;

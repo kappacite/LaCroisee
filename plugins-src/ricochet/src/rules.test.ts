@@ -73,6 +73,33 @@ describe('ricochet rules', () => {
     expect(m.active).toEqual(['1']);
   });
 
+  it('color on a coloured card is refused', () => {
+    const m = newMatch();
+    force(m, { hands: { '0': [card('7', 'rouge'), card('1', 'bleu')] }, top: card('7', 'vert') });
+    const r = m.tryAct('0', 'play', { card: card('7', 'rouge').id, color: 'bleu' });
+    expect(!r.ok && r.error.message).toBe('Pas de couleur à choisir pour cette carte');
+  });
+
+  for (const value of ['passe', '+2'] as const) {
+    it(`${value} with 2 players: same player plays again`, () => {
+      const m = newMatch(2);
+      force(m, { hands: { '0': [card(value, 'vert'), card('1', 'bleu')] }, top: card('7', 'vert') });
+      m.act('0', 'play', { card: card(value, 'vert').id });
+      expect(m.active).toEqual(['0']);
+      expect(m.state.hands['1']).toHaveLength(value === '+2' ? 9 : 7);
+    });
+
+    it(`${value} with 3 players and direction -1: 0 -> 1`, () => {
+      const m = newMatch();
+      force(m, { hands: { '0': [card(value, 'vert'), card('1', 'bleu')] }, top: card('7', 'vert') });
+      m.state.direction = -1;
+      m.act('0', 'play', { card: card(value, 'vert').id });
+      expect(m.active).toEqual(['1']);
+      expect(m.state.hands['2']).toHaveLength(value === '+2' ? 9 : 7);
+      expect(m.state.hands['1']).toHaveLength(7);
+    });
+  }
+
   it('passe with 3 players: 0 -> 2', () => {
     const m = newMatch();
     force(m, { hands: { '0': [card('passe', 'vert'), card('1', 'bleu')] }, top: card('7', 'vert') });

@@ -38,6 +38,20 @@ describe('ricochet simulation', () => {
     }, 60_000);
   }
 
+  it('card conservation: 108 unique cards after every action', () => {
+    type S = { hands: Record<string, { id: number }[]>; pile: { draw: { id: number }[]; discard: { id: number }[] } };
+    const check = (st: unknown) => {
+      const s = st as S;
+      const ids = [...Object.values(s.hands).flat(), ...s.pile.draw, ...s.pile.discard].map((c) => c.id);
+      expect(ids).toHaveLength(108);
+      expect(new Set(ids).size).toBe(108);
+    };
+    for (const r of simulate(game, { plugin, games: 20, players: 4, seed: 'conservation' })) {
+      for (const st of replaySteps(game, r)) check(st.state); // state before each action
+      check(deterministic(() => replay(game, { playerCount: 4, seed: r.seed }, r.actions)).game); // after the last
+    }
+  }, 60_000);
+
   it('long games with the pure random bot (heavy drawing, reshuffles) also finish', () => {
     for (const players of [2, 4, 10]) run(players, 10);
   }, 60_000);
