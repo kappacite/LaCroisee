@@ -93,12 +93,49 @@ describe('connect', () => {
     expect(doc.documentElement.dataset.theme).toBe('light');
   });
 
+  it('exposes players and nameOf', () => {
+    const { send, client } = setup();
+    expect(client.players).toEqual([]);
+    const players = [{ id: '0', name: 'Alex' }, { id: '1', name: 'Sacha' }];
+    send({ wg: 1, type: 'init', me: '0', theme: 'light', players });
+    expect(client.players).toEqual(players);
+    expect(client.nameOf('1')).toBe('Sacha');
+    expect(client.nameOf('7')).toBe('Joueur 8');
+  });
+
+  it('ignores init with a 25-char name; init without players still works', () => {
+    const { send, client } = setup();
+    send({ wg: 1, type: 'init', me: '0', theme: 'light', players: [{ id: '0', name: 'x'.repeat(25) }] });
+    expect(client.me).toBeNull();
+    send({ wg: 1, type: 'init', me: '0', theme: 'light' });
+    expect(client.me).toBe('0');
+    expect(client.players).toEqual([]);
+  });
+
   it('delivers errors', () => {
     const { send, client } = setup();
     const e = vi.fn();
     client.onError(e);
     send({ wg: 1, type: 'error', code: 'c', message: 'm' });
     expect(e).toHaveBeenCalledWith({ code: 'c', message: 'm' });
+  });
+
+  it('surfaces detail.message as the message', () => {
+    const { send, client } = setup();
+    const e = vi.fn();
+    client.onError(e);
+    const detail = { code: 'INVALID_MOVE', message: 'Ce mot est sur la grille' };
+    send({ wg: 1, type: 'error', code: 'ACTION_REJECTED', message: 'Action refusée.', detail });
+    expect(e).toHaveBeenCalledWith({ code: 'ACTION_REJECTED', message: 'Ce mot est sur la grille', detail });
+  });
+
+  it('keeps the generic message for engine rejections', () => {
+    const { send, client } = setup();
+    const e = vi.fn();
+    client.onError(e);
+    const detail = { code: 'NOT_ACTIVE', message: 'player 0 is not active' };
+    send({ wg: 1, type: 'error', code: 'ACTION_REJECTED', message: 'Action refusée.', detail });
+    expect(e).toHaveBeenCalledWith({ code: 'ACTION_REJECTED', message: 'Action refusée.', detail });
   });
 });
 

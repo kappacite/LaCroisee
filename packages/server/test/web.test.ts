@@ -28,7 +28,7 @@ afterEach(async () => {
 async function setup(dir: string | null) {
   const store = createMemoryStore();
   const registry = { catalog: () => [] } as unknown as PluginRegistry;
-  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: 'a'.repeat(40), allowedOrigins: ['http://localhost'], purgeAfterDays: 7, webDir: dir };
+  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: 'a'.repeat(40), allowedOrigins: ['http://localhost'], purgeAfterDays: 7, webDir: dir, trustProxy: false, bundledPluginsDir: null };
   srv = createHttpServer({ config, registry, rooms: createRoomService({ store, registry }), log: () => undefined });
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;

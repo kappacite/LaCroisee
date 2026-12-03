@@ -12,6 +12,10 @@ export interface ServerConfig {
   purgeAfterDays: number;
   /** Built web site (SPA); null = API only. */
   webDir: string | null;
+  /** Behind a trusted reverse proxy: the client IP is the last X-Forwarded-For entry. */
+  trustProxy: boolean;
+  /** Read-only folder of game zips installed at startup; null = none. */
+  bundledPluginsDir: string | null;
 }
 
 export class ConfigError extends Error {}
@@ -42,6 +46,8 @@ const schema = z.object({
     .pipe(z.array(origin).min(1, 'at least one origin required')),
   PURGE_AFTER_DAYS: int(1, Number.MAX_SAFE_INTEGER).default(7),
   WEB_DIR: z.string().min(1).optional(),
+  TRUST_PROXY: z.enum(['1', 'true', '0', 'false']).default('0'),
+  BUNDLED_PLUGINS_DIR: z.string().min(1).optional(),
 });
 
 // packages/server/{src,dist} -> packages/web/dist
@@ -61,6 +67,8 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     adminToken: d.ADMIN_TOKEN,
     allowedOrigins: d.ALLOWED_ORIGINS,
     purgeAfterDays: d.PURGE_AFTER_DAYS,
+    trustProxy: d.TRUST_PROXY === '1' || d.TRUST_PROXY === 'true',
+    bundledPluginsDir: d.BUNDLED_PLUGINS_DIR ? resolve(d.BUNDLED_PLUGINS_DIR) : null,
     webDir: ((w) => (fs.existsSync(w) ? w : null))(d.WEB_DIR ? resolve(d.WEB_DIR) : DEFAULT_WEB_DIR),
   });
 }

@@ -1,0 +1,12 @@
+{
+  "id": "ricochet",
+  "name": "Ricochet",
+  "version": "1.0.0",
+  "engineApi": "^1.0.0",
+  "players": { "min": 2, "max": 10 },
+  "durationMinutes": 20,
+  "description": "Débarrasse-toi de tes cartes avant les autres : même couleur ou même valeur, et gare aux ricochets.",
+  "tags": ["cartes", "famille"],
+  "entry": { "rules": "server/rules.js", "ui": "client/index.html" },
+  "thumbnail": "thumbnail.svg"
+}

@@ -319,6 +319,18 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
+  plugins-src/murmures:
+    dependencies:
+      '@webgames/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+
+  plugins-src/ricochet:
+    dependencies:
+      '@webgames/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+
 packages:
 
   '@cacheable/memory@2.2.0':

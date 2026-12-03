@@ -110,7 +110,29 @@ body {
   font-weight: 700;
 }
 
+/* une classe .wg-* qui fixe display ne doit pas annuler l'attribut hidden */
+[hidden] {
+  display: none !important;
+}
+
+.wg-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 .wg-toast {
+  position: fixed;
+  inset-inline: 0;
+  bottom: var(--wg-space-5);
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--wg-space-4));
   background: var(--wg-surface);
   border: 1px solid var(--wg-border);
   border-radius: var(--wg-radius-sm);

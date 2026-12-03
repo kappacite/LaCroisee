@@ -11,4 +11,6 @@ Développement du site avec rechargement à chaud : garder le serveur de l'étap
 `corepack pnpm --filter @webgames/web dev` et ouvrir l'URL affichée par Vite (il relaie `/api`, `/plugins`, `/ws` vers le port 3000 ;
 ajouter son origine, p. ex. `http://localhost:5173`, à `ALLOWED_ORIGINS`).
 
+Options : `TRUST_PROXY=1` derrière un proxy de confiance (limite admin sur le dernier `X-Forwarded-For`) ; `BUNDLED_PLUGINS_DIR=<dossier>` installe ses `*.zip` au démarrage (lecture seule).
+
 Vérifications : `corepack pnpm test && corepack pnpm typecheck && corepack pnpm lint`.

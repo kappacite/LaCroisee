@@ -77,11 +77,11 @@ const WINDOW_MS = 60_000;
 
 function createAdminGuard(config: ServerConfig, now: () => number = Date.now) {
   const expected = sha(config.adminToken);
-  // ponytail: keyed on the socket address, not X-Forwarded-For (spoofable). Behind the reverse proxy all
-  // clients share one IP, so the limit is global there; upgrade path = a trusted-proxy setting.
+  // keyed on the socket address; with trustProxy, on the last X-Forwarded-For entry (the one the trusted proxy appended)
   const failures = new Map<string, { count: number; resetAt: number }>();
   return (req: http.IncomingMessage) => {
-    const ip = req.socket.remoteAddress ?? 'unknown';
+    const xff = config.trustProxy ? [req.headers['x-forwarded-for']].flat().join(',').split(',').map((x) => x.trim()).filter(Boolean).pop() : undefined;
+    const ip = (xff ?? req.socket.remoteAddress ?? 'unknown').slice(0, 64);
     const t = now();
     for (const [k, v] of failures) if (v.resetAt <= t) failures.delete(k);
     const f = failures.get(ip);

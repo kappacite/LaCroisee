@@ -1,0 +1,12 @@
+{
+  "id": "murmures",
+  "name": "Murmures",
+  "version": "1.0.0",
+  "engineApi": "^1.0.0",
+  "players": { "min": 4, "max": 8 },
+  "durationMinutes": 15,
+  "description": "Deux équipes, un capitaine chacune : un mot, un chiffre, et retrouvez vos mots sans réveiller le piège.",
+  "tags": ["mots", "equipes"],
+  "entry": { "rules": "server/rules.js", "ui": "client/index.html" },
+  "thumbnail": "thumbnail.svg"
+}

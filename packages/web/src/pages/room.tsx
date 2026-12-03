@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LobbyInfo } from '@webgames/server';
+import type { PlayerInfo } from '@webgames/sdk/bridge';
 import { api } from '../api';
 import { openConnection, type ConnectionState, type GameConnection } from '../connection';
 import { PluginFrame } from '../plugin-frame';
@@ -158,6 +159,13 @@ export function RoomPage({ code }: { code: string }) {
     };
   }, [code, token, toast]);
 
+  // Référence stable tant que les pseudos ne changent pas : évite de renvoyer `init` à chaque message lobby.
+  const playersKey = JSON.stringify(lobby?.players.map((p) => [p.seat, p.name]) ?? []);
+  const players = useMemo<PlayerInfo[]>(
+    () => (JSON.parse(playersKey) as [string, string][]).map(([id, name]) => ({ id, name })),
+    [playersKey],
+  );
+
   let body: React.ReactNode;
   if (!session) body = <JoinForm code={code} onJoined={setSession} />;
   else if (!conn || !lobby) body = <p className="muted">Connexion au salon…</p>;
@@ -181,6 +189,7 @@ export function RoomPage({ code }: { code: string }) {
           version={lobby.plugin.version}
           entry={PLUGIN_ENTRY}
           me={session.seat}
+          players={players}
           connection={conn}
         />
         {toastNode}

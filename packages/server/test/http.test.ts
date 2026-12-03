@@ -32,11 +32,11 @@ afterEach(async () => {
   await new Promise((r) => srv?.close(r));
   await reg?.dispose();
 });
-async function setup(install = true) {
+async function setup(install = true, trustProxy = false) {
   const store = createMemoryStore();
   reg = createRegistry({ dataDir: fs.mkdtempSync(path.join(root, 'd-')), store, runnerPath });
   if (install) await reg.install(tttZip);
-  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: TOKEN, allowedOrigins: ['http://localhost'], purgeAfterDays: 7, webDir: null };
+  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: TOKEN, allowedOrigins: ['http://localhost'], purgeAfterDays: 7, webDir: null, trustProxy, bundledPluginsDir: null };
   logs = [];
   srv = createHttpServer({ config, registry: reg, rooms: createRoomService({ store, registry: reg }), log: (...a) => logs.push(a) });
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
@@ -181,6 +181,18 @@ describe('admin', () => {
     for (let i = 0; i < 4; i++) expect((await fetch(`${base}/api/admin/plugins`, { headers: { authorization: 'Bearer wrong' } })).status).toBe(401);
     expect((await fetch(`${base}/api/admin/plugins`, { headers: { authorization: 'Bearer wrong' } })).status).toBe(429);
     expect((await fetch(`${base}/api/admin/plugins`, { headers: admin })).status).toBe(429);
+  });
+
+  it('trustProxy: rate limit keyed on the last X-Forwarded-For entry; ignored otherwise', async () => {
+    const fail = (xff: string) => fetch(`${base}/api/admin/plugins`, { headers: { authorization: 'Bearer wrong', 'x-forwarded-for': xff } });
+    await setup(true, true);
+    for (let i = 0; i < 5; i++) expect((await fail('1.1.1.1, 2.2.2.2')).status).toBe(401);
+    expect((await fail('1.1.1.1, 3.3.3.3')).status).toBe(401);
+    expect((await fail('1.1.1.1, 2.2.2.2')).status).toBe(429);
+    await srv.close();
+    await setup(true, false);
+    for (let i = 0; i < 5; i++) expect((await fail(`9.9.9.${i}`)).status).toBe(401);
+    expect((await fail('8.8.8.8')).status).toBe(429);
   });
 
   it('11 MiB upload -> 413', async () => {

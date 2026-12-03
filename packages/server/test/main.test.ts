@@ -24,7 +24,7 @@ let dataDir: string;
 let running: RunningServer | undefined;
 const quiet = () => {};
 const cfg = (over: Partial<ServerConfig> = {}): ServerConfig => ({
-  port: 0, host: '127.0.0.1', dataDir, adminToken: 'a'.repeat(40), allowedOrigins: ['http://localhost'], purgeAfterDays: 7, webDir: null, ...over,
+  port: 0, host: '127.0.0.1', dataDir, adminToken: 'a'.repeat(40), allowedOrigins: ['http://localhost'], purgeAfterDays: 7, webDir: null, trustProxy: false, bundledPluginsDir: null, ...over,
 });
 const start = async (over: Partial<ServerConfig> = {}) => (running = await startServer(cfg(over), { runnerPath, log: quiet }));
 afterEach(async () => {
@@ -69,6 +69,22 @@ describe('startServer', () => {
     expect(fs.readdirSync(inbox).sort()).toEqual(['b.zip.rejected']);
     const cat = (await (await fetch(`${s.url}/api/catalog`)).json()) as unknown;
     expect(JSON.stringify(cat)).toContain('tictactoe');
+  });
+
+  it('bundled plugins are idempotent across restarts', async () => {
+    fresh();
+    const bundled = fs.mkdtempSync(path.join(root, 'b-'));
+    fs.writeFileSync(path.join(bundled, 'a.zip'), tttZip);
+    const logs: string[] = [];
+    const log = (l: string, m: string) => void (l === 'warn' && !m.startsWith('site web') && logs.push(m));
+    for (let i = 0; i < 2; i++) {
+      const s = (running = await startServer(cfg({ bundledPluginsDir: bundled }), { runnerPath, log }));
+      expect(JSON.stringify(await (await fetch(`${s.url}/api/catalog`)).json())).toContain('tictactoe');
+      await s.close();
+      running = undefined;
+    }
+    expect(logs).toEqual([]);
+    expect(fs.readdirSync(bundled)).toEqual(['a.zip']);
   });
 
   it('purges old non-finished rooms at startup, keeps finished', async () => {

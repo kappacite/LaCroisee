@@ -6,6 +6,7 @@ import { defineGame, z } from '@webgames/sdk';
 interface State {
   scores: Record<string, number>;
 }
+export type View = State;
 
 export default defineGame({
   setup: (ctx): State => ({ scores: Object.fromEntries(ctx.players.map((p) => [p, 0])) }),
@@ -23,5 +24,6 @@ export default defineGame({
     const w = Object.entries(s.scores).find(([, n]) => n >= 3);
     return w ? { winners: [w[0]] } : undefined;
   },
+  // Exhaustive: every move the player may make now (required by `simulate`). Keep it in sync with `apply`.
   legalActions: () => [{ name: 'score', payload: {} }],
 });

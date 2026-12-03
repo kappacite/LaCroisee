@@ -18,6 +18,8 @@ describe('loadConfig', () => {
       allowedOrigins: ['http://localhost:5173', 'https://a.example'],
       purgeAfterDays: 7,
       webDir: null, // WEB_DIR points to a missing dir
+      trustProxy: false,
+      bundledPluginsDir: null,
     });
     expect(Object.isFrozen(c)).toBe(true);
   });
@@ -28,6 +30,11 @@ describe('loadConfig', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+  it('reads TRUST_PROXY and BUNDLED_PLUGINS_DIR', () => {
+    for (const [v, b] of [['1', true], ['true', true], ['0', false], ['false', false]] as const) expect(loadConfig({ ...ok, TRUST_PROXY: v }).trustProxy).toBe(b);
+    expect(() => loadConfig({ ...ok, TRUST_PROXY: 'yes' })).toThrow(ConfigError);
+    expect(loadConfig({ ...ok, BUNDLED_PLUGINS_DIR: 'games' }).bundledPluginsDir).toBe(resolve('games'));
   });
   it('reads overrides', () => {
     const c = loadConfig({ ...ok, PORT: '8080', HOST: '127.0.0.1', DATA_DIR: 'd', PURGE_AFTER_DAYS: '3' });

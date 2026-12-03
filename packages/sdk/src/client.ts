@@ -1,8 +1,12 @@
 import type { PlayerId, PlayerView } from '@webgames/engine';
-import { isHostToFrame, type FrameToHost, type Theme } from './bridge.js';
+import { isHostToFrame, type FrameToHost, type PlayerInfo, type Theme } from './bridge.js';
 
 export interface GameClient<V = unknown> {
   readonly me: PlayerId | null;
+  /** Nicknames; [] before init. */
+  readonly players: readonly PlayerInfo[];
+  /** Nickname, or `Joueur N` when unknown. */
+  nameOf(id: PlayerId): string;
   /** Replays the last known view. */
   onView(cb: (view: PlayerView<V>, me: PlayerId) => void): () => void;
   onError(cb: (e: { code: string; message: string; detail?: unknown }) => void): () => void;
@@ -21,6 +25,7 @@ export function connect<V = unknown>(opts: { win?: Window; parent?: Window } = {
 
   let me: PlayerId | null = null;
   let last: PlayerView<V> | null = null;
+  let players: readonly PlayerInfo[] = [];
   const queue: FrameToHost[] = [];
   const viewCbs = new Set<(v: PlayerView<V>, me: PlayerId) => void>();
   const errCbs = new Set<(e: ErrInfo) => void>();
@@ -37,6 +42,7 @@ export function connect<V = unknown>(opts: { win?: Window; parent?: Window } = {
     switch (m.type) {
       case 'init':
         me = m.me;
+        players = m.players ?? [];
         setTheme(m.theme);
         for (const q of queue.splice(0)) post(q);
         if (last) for (const cb of [...viewCbs]) cb(last, m.me);
@@ -49,7 +55,9 @@ export function connect<V = unknown>(opts: { win?: Window; parent?: Window } = {
         if (me !== null) for (const cb of [...viewCbs]) cb(last, me);
         break;
       case 'error': {
-        const { code, message, detail } = m;
+        const { code, detail } = m;
+        const d = detail as { code?: unknown; message?: unknown } | null;
+        const message = d?.code === 'INVALID_MOVE' && typeof d.message === 'string' ? d.message : m.message;
         for (const cb of [...errCbs]) cb({ code, message, detail });
         break;
       }
@@ -59,6 +67,12 @@ export function connect<V = unknown>(opts: { win?: Window; parent?: Window } = {
   const client: GameClient<V> = {
     get me() {
       return me;
+    },
+    get players() {
+      return players;
+    },
+    nameOf(id) {
+      return players.find((p) => p.id === id)?.name ?? `Joueur ${Number(id) + 1}`;
     },
     onView(cb) {
       viewCbs.add(cb);
