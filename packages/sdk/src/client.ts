@@ -39,6 +39,7 @@ export function connect<V = unknown>(opts: { win?: Window; parent?: Window } = {
         me = m.me;
         setTheme(m.theme);
         for (const q of queue.splice(0)) post(q);
+        if (last) for (const cb of [...viewCbs]) cb(last, m.me);
         break;
       case 'theme':
         setTheme(m.theme);

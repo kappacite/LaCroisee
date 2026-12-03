@@ -39,6 +39,17 @@ describe('connect', () => {
     expect(b).toHaveBeenCalledWith(view, '1');
   });
 
+  it('delivers a view received before init to existing subscribers', () => {
+    const { send, client } = setup();
+    const a = vi.fn();
+    client.onView(a);
+    send({ wg: 1, type: 'view', view });
+    expect(a).not.toHaveBeenCalled();
+    send({ wg: 1, type: 'init', me: '1', theme: 'dark' });
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(a).toHaveBeenCalledWith(view, '1');
+  });
+
   it('ignores non-conforming messages', () => {
     const { send, client } = setup();
     const a = vi.fn();
