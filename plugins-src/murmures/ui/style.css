@@ -1,0 +1,147 @@
+.mm {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  max-width: 760px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--wg-space-4);
+  padding: var(--wg-space-4);
+}
+@media (max-width: 389px) {
+  .mm { padding: var(--wg-space-2); gap: var(--wg-space-3); }
+}
+
+.mm-small { margin: 0; color: var(--wg-muted); font-size: .9rem; }
+
+/* team banner: Ambre left, Azur right */
+.mm-teams { display: flex; gap: var(--wg-space-3); }
+.mm-team {
+  flex: 1;
+  min-width: 0;
+  padding: var(--wg-space-3);
+  border: 3px solid transparent;
+  border-radius: var(--wg-radius);
+  background: var(--wg-surface);
+  box-shadow: var(--wg-shadow);
+}
+.mm-team-a { border-inline-start-color: var(--wg-game-3); }
+.mm-team-b { border-inline-start-color: var(--wg-game-2); text-align: end; }
+.mm-team--turn.mm-team-a { border-color: var(--wg-game-3); }
+.mm-team--turn.mm-team-b { border-color: var(--wg-game-2); }
+.mm-team-head { display: flex; align-items: baseline; gap: var(--wg-space-2); margin: 0 0 var(--wg-space-2); font-weight: 700; }
+.mm-team-b .mm-team-head { flex-direction: row-reverse; }
+.mm-left { font-size: 2.2rem; line-height: 1; }
+.mm-members { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wg-space-1); }
+.mm-team-b .mm-members { justify-content: flex-end; }
+.mm-member {
+  padding: 2px var(--wg-space-2);
+  border-radius: 999px;
+  background: var(--wg-bg);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.mm-badge { padding: 0 var(--wg-space-2); font-size: .75rem; }
+@media (max-width: 389px) {
+  .mm-teams { flex-direction: column; gap: var(--wg-space-2); }
+}
+
+/* current clue */
+.mm-clue { text-align: center; }
+.mm-clue-line { display: flex; justify-content: center; align-items: baseline; gap: var(--wg-space-3); margin: 0; }
+.mm-clue-word { font-size: 2rem; font-weight: 700; overflow-wrap: anywhere; }
+.mm-clue-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--wg-text);
+  color: var(--wg-surface);
+  font-weight: 700;
+  font-size: 1.3rem;
+}
+
+.mm-status { margin: 0; font-weight: 700; font-size: 1.15rem; text-align: center; }
+
+/* 5×5 grid: always 5 columns, words shrink instead of wrapping */
+.mm-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--wg-space-2); }
+@media (max-width: 389px) {
+  .mm-grid { gap: var(--wg-space-1); }
+}
+.mm-cell {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--wg-space-1);
+  display: grid;
+  place-items: center;
+  border: 3px solid transparent;
+  border-radius: var(--wg-radius-sm);
+  background: var(--wg-surface);
+  color: var(--wg-text);
+  box-shadow: var(--wg-shadow);
+  font: inherit;
+  cursor: default;
+}
+.mm-word {
+  font-family: var(--wg-font);
+  font-weight: 700;
+  font-size: clamp(11px, 2.6vw, 18px);
+  line-height: 1.15;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.mm-cell[aria-disabled="false"] { cursor: pointer; transition: transform var(--wg-duration); }
+.mm-cell[aria-disabled="false"]:hover { transform: translateY(-2px); }
+.mm-cell:focus-visible { outline: 3px solid var(--wg-accent); outline-offset: 2px; }
+
+/* captain's key (and everyone's after the end) */
+.mm-key-a { border-color: var(--wg-game-3); }
+.mm-key-b { border-color: var(--wg-game-2); }
+.mm-key-neutre { border-color: var(--wg-muted); }
+.mm-key-piege { border-color: var(--wg-text); }
+
+/* revealed cells */
+.mm-rev-a { background: var(--wg-game-3); color: var(--wg-game-ink); }
+.mm-rev-b { background: var(--wg-game-2); color: var(--wg-game-ink); }
+.mm-rev-neutre { background: var(--wg-border); }
+.mm-rev-piege { background: var(--wg-text); color: var(--wg-surface); }
+
+.mm-icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mm-icon--small { position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; }
+
+/* clue form */
+.mm-form { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: var(--wg-space-2); }
+.mm [hidden] { display: none; } /* .wg-btn and flex rules would beat the UA [hidden] rule */
+.mm-field { display: grid; gap: var(--wg-space-1); font-weight: 700; }
+.mm-field--word { flex: 1 1 12rem; }
+.mm-input, .mm-select {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 var(--wg-space-3);
+  border: 1px solid var(--wg-border);
+  border-radius: var(--wg-radius-sm);
+  background: var(--wg-surface);
+  color: var(--wg-text);
+  font: inherit;
+}
+.mm-input:focus-visible, .mm-select:focus-visible { outline: 3px solid var(--wg-accent); outline-offset: 1px; }
+.mm > .wg-btn { align-self: center; }
+
+.mm-log { list-style: none; margin: 0; padding: 0; color: var(--wg-muted); font-size: .9rem; text-align: center; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-cell[aria-disabled="false"] { transition: none; }
+  .mm-cell[aria-disabled="false"]:hover { transform: none; }
+}
