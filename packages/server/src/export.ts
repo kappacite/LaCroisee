@@ -26,7 +26,9 @@ export function* exportRecords(store: RoomStore, pluginId?: string): Generator<G
 
 export async function runExport(opts: { dataDir: string; pluginId?: string; out?: string | NodeJS.WritableStream }): Promise<number> {
   // ponytail: opens read-write (createSqliteStore has no read-only mode); fine for a one-shot export
-  const store = createSqliteStore(path.join(opts.dataDir, 'webgames.db'));
+  const dbPath = path.join(opts.dataDir, 'webgames.db');
+  if (!fs.existsSync(dbPath)) throw new Error(`export: base introuvable (${dbPath})`);
+  const store = createSqliteStore(dbPath);
   try {
     const lines = [...exportRecords(store, opts.pluginId)].map((r) => `${JSON.stringify(r)}\n`);
     const text = lines.join('');

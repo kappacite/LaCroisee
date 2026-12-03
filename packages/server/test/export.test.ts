@@ -68,3 +68,11 @@ describe('export', () => {
     store.close();
   });
 });
+
+describe('runExport without a database', () => {
+  it('throws and does not create an empty DB', async () => {
+    const empty = fs.mkdtempSync(path.join(root, 'empty-'));
+    await expect(runExport({ dataDir: empty })).rejects.toThrow(/base introuvable/);
+    expect(fs.existsSync(path.join(empty, 'webgames.db'))).toBe(false);
+  });
+});
