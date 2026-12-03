@@ -110,6 +110,11 @@ body {
   font-weight: 700;
 }
 
+/* une classe .wg-* qui fixe display ne doit pas annuler l'attribut hidden */
+[hidden] {
+  display: none !important;
+}
+
 .wg-sr-only {
   position: absolute;
   width: 1px;
