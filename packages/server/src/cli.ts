@@ -1,5 +1,8 @@
 #!/usr/bin/env node
+import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { ConfigError, loadConfig } from './config.js';
+import { runExport } from './export.js';
 import { startServer } from './main.js';
 
 async function start(): Promise<void> {
@@ -14,8 +17,16 @@ async function start(): Promise<void> {
   process.on('SIGTERM', stop);
 }
 
+async function exportCmd(): Promise<void> {
+  const { values } = parseArgs({ args: process.argv.slice(3), options: { plugin: { type: 'string' }, out: { type: 'string' } }, strict: true });
+  const dataDir = path.resolve(process.env['DATA_DIR'] ?? './data');
+  const n = await runExport({ dataDir, pluginId: values.plugin, out: values.out });
+  process.stderr.write(`${n} partie(s) exportée(s)
+`);
+}
+
 // adding a subcommand = one entry here
-const commands: Record<string, () => Promise<void>> = { start };
+const commands: Record<string, () => Promise<void>> = { start, export: exportCmd };
 
 const name = process.argv[2] ?? 'start';
 const run = commands[name];

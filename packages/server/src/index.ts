@@ -9,3 +9,4 @@ export { createHttpServer } from './http/server.js';
 export { attachWebSocket, type WsDeps } from './ws/transport.js';
 export { PROTOCOL_VERSION, parseClientMessage, type ClientMessage, type ServerMessage } from './ws/protocol.js';
 export { startServer, type RunningServer, type Logger } from './main.js';
+export { exportRecords, runExport } from './export.js';
