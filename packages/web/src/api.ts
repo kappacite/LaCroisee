@@ -19,7 +19,7 @@ export interface CatalogEntry {
   players: { min: number; max: number };
   durationMinutes?: number;
   tags?: string[];
-  thumbnailUrl: string;
+  thumbnailUrl?: string; // /plugins/<id>/<version>/<thumbnail>, absent si le manifeste n'en a pas
 }
 
 async function call<T>(method: string, path: string, opts: { token?: string; json?: unknown; body?: Blob; type?: string } = {}): Promise<T> {
@@ -55,7 +55,14 @@ async function call<T>(method: string, path: string, opts: { token?: string; jso
 const enc = encodeURIComponent;
 
 export const api = {
-  catalog: () => call<CatalogEntry[]>('GET', '/api/catalog'),
+  catalog: async (): Promise<CatalogEntry[]> => {
+    const list = await call<unknown>('GET', '/api/catalog');
+    if (!Array.isArray(list)) return list as CatalogEntry[]; // la page signale un catalogue invalide
+    return (list as (Omit<CatalogEntry, 'thumbnailUrl'> & { thumbnail?: string })[]).map(({ thumbnail, ...m }) => ({
+      ...m,
+      thumbnailUrl: thumbnail ? `/plugins/${enc(m.id)}/${enc(m.version)}/${thumbnail}` : undefined,
+    }));
+  },
   createRoom: (pluginId: string, name: string) =>
     call<{ code: string; token: string; seat: string }>('POST', '/api/rooms', { json: { pluginId, name } }),
   joinRoom: (code: string, name: string) =>

@@ -18,7 +18,7 @@ function GameCard({ game, index, onCreate }: { game: CatalogEntry; index: number
   const [broken, setBroken] = useState(false);
   return (
     <Card className="game-card">
-      {broken ? (
+      {broken || !game.thumbnailUrl ? (
         <div className="game-thumb" style={{ background: gameColor(index) }} />
       ) : (
         <img className="game-thumb" src={game.thumbnailUrl} alt="" onError={() => setBroken(true)} />

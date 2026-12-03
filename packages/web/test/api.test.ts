@@ -22,6 +22,16 @@ test('404 { error } → ApiError avec code', async () => {
   expect(e).toMatchObject({ status: 404, code: 'NOT_FOUND', errors: ['a'] });
 });
 
+test('catalogue : thumbnailUrl construit depuis le manifeste', async () => {
+  stub(json(200, [
+    { id: 'tictactoe', name: 'Morpion', version: '1.0.0', players: { min: 2, max: 2 }, thumbnail: 'thumbnail.svg' },
+    { id: 'sans', name: 'Sans', version: '2.0.0', players: { min: 2, max: 4 } },
+  ]));
+  const [a, b] = await api.catalog();
+  expect(a?.thumbnailUrl).toBe('/plugins/tictactoe/1.0.0/thumbnail.svg');
+  expect(b?.thumbnailUrl).toBeUndefined();
+});
+
 test('réponse non-JSON → INTERNAL', async () => {
   stub(new Response('<html>', { status: 502 }));
   await expect(api.catalog()).rejects.toMatchObject({ code: 'INTERNAL', status: 502 });
