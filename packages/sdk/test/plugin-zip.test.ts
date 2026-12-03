@@ -47,7 +47,8 @@ describe('readPluginZip', () => {
   it('accepts the packed tictactoe zip', async () => {
     const { buf } = await packed();
     const r = await readPluginZip(buf);
-    expect(r.files.size).toBe(5);
+    expect(r.files.size).toBeGreaterThan(5);
+    expect([...r.files.keys()]).toContain("client/main.css");
     expect(r.manifest.id).toBe('tictactoe');
     expect(r.sha256).toBe(crypto.createHash('sha256').update(buf).digest('hex'));
   });

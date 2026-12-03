@@ -1,0 +1,114 @@
+@import "@fontsource-variable/nunito/wght.css";
+
+:root {
+  --wg-bg: #F3F5F9;
+  --wg-surface: #FFFFFF;
+  --wg-text: #1C2433;
+  --wg-muted: #5B6475;
+  --wg-border: #E1E5EE;
+  --wg-accent: #0B7C72;
+  --wg-accent-contrast: #FFFFFF;
+  --wg-accent-soft: #E2F3F1;
+  --wg-danger: #C62F3A;
+  --wg-shadow: 0 1px 2px rgba(20,30,50,.06), 0 8px 24px rgba(20,30,50,.06);
+  --wg-game-1: #E5484D;
+  --wg-game-2: #2F6FEB;
+  --wg-game-3: #F2B705;
+  --wg-game-4: #1F9D55;
+  --wg-radius: 14px;
+  --wg-radius-sm: 10px;
+  --wg-space-1: 4px;
+  --wg-space-2: 8px;
+  --wg-space-3: 12px;
+  --wg-space-4: 16px;
+  --wg-space-5: 24px;
+  --wg-space-6: 32px;
+  --wg-font: 'Nunito Variable', system-ui, sans-serif;
+  --wg-duration: 160ms;
+}
+
+[data-theme="dark"] {
+  --wg-bg: #12161F;
+  --wg-surface: #1B2130;
+  --wg-text: #EEF1F7;
+  --wg-muted: #A3ACBD;
+  --wg-border: #2A3245;
+  --wg-accent: #3FD1BF;
+  --wg-accent-contrast: #0B1A18;
+  --wg-accent-soft: #17332F;
+  --wg-danger: #FF6B70;
+  --wg-shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --wg-bg: #12161F;
+    --wg-surface: #1B2130;
+    --wg-text: #EEF1F7;
+    --wg-muted: #A3ACBD;
+    --wg-border: #2A3245;
+    --wg-accent: #3FD1BF;
+    --wg-accent-contrast: #0B1A18;
+    --wg-accent-soft: #17332F;
+    --wg-danger: #FF6B70;
+    --wg-shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --wg-duration: 0ms; }
+}
+
+body {
+  margin: 0;
+  background: var(--wg-bg);
+  color: var(--wg-text);
+  font-family: var(--wg-font);
+}
+
+.wg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--wg-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--wg-radius-sm);
+  background: var(--wg-accent);
+  color: var(--wg-accent-contrast);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity var(--wg-duration);
+}
+.wg-btn:hover { opacity: .9; }
+.wg-btn:focus-visible { outline: 3px solid var(--wg-accent); outline-offset: 2px; }
+.wg-btn--ghost {
+  background: var(--wg-surface);
+  color: var(--wg-text);
+  border-color: var(--wg-border);
+}
+
+.wg-card {
+  background: var(--wg-surface);
+  border: 1px solid var(--wg-border);
+  border-radius: var(--wg-radius);
+  box-shadow: var(--wg-shadow);
+}
+
+.wg-badge {
+  display: inline-block;
+  padding: var(--wg-space-1) var(--wg-space-3);
+  border-radius: 999px;
+  background: var(--wg-accent-soft);
+  color: var(--wg-text);
+  font-weight: 700;
+}
+
+.wg-toast {
+  background: var(--wg-surface);
+  border: 1px solid var(--wg-border);
+  border-radius: var(--wg-radius-sm);
+  box-shadow: var(--wg-shadow);
+  padding: var(--wg-space-3) var(--wg-space-4);
+}

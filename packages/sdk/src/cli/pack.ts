@@ -5,6 +5,7 @@ import path from 'node:path';
 import { build } from 'esbuild';
 import yazl from 'yazl';
 import { parseManifest, type Manifest } from '../manifest.js';
+import { ALLOWED_EXTENSIONS } from '../plugin-zip.js';
 
 export class PackError extends Error {
   override name = 'PackError';
@@ -92,19 +93,26 @@ export async function pack(
     await bundleRules(pluginDir, path.join(stage, 'server/rules.js'));
     await build({
       entryPoints: [uiEntry],
-      outfile: path.join(stage, 'client/main.js'),
+      outdir: path.join(stage, 'client'), entryNames: 'main', assetNames: 'assets/[name]-[hash]',
+      loader: { '.woff2': 'file', '.svg': 'file', '.png': 'file', '.webp': 'file' },
       bundle: true, format: 'esm', platform: 'browser', target: 'es2023', conditions: ['source'],
       legalComments: 'none', logLevel: 'silent',
     }).catch((e: { errors?: { text: string }[]; message: string }) => {
       throw new PackError(e.errors?.map((x) => x.text) ?? [e.message]);
     });
     fs.copyFileSync(path.join(uiDir, 'index.html'), path.join(stage, 'client/index.html'));
-    // ponytail: only index.html is copied as static; other ui assets not supported yet
     fs.copyFileSync(manifestPath, path.join(stage, 'manifest.json'));
     fs.mkdirSync(path.dirname(path.join(stage, manifest.thumbnail)), { recursive: true });
     fs.copyFileSync(path.join(pluginDir, manifest.thumbnail), path.join(stage, manifest.thumbnail));
 
-    const names = ['manifest.json', 'server/rules.js', 'client/index.html', 'client/main.js', manifest.thumbnail];
+    // every emitted client file (js, css, hashed assets) ships; sorted for a reproducible zip
+    const emitted = (dir: string): string[] =>
+      fs.readdirSync(path.join(stage, dir), { withFileTypes: true }).flatMap((d) =>
+        d.isDirectory() ? emitted(`${dir}/${d.name}`) : [`${dir}/${d.name}`]);
+    const client = emitted('client');
+    const bad = client.filter((n) => !ALLOWED_EXTENSIONS.some((x) => n.endsWith(x)));
+    if (bad.length) throw new PackError(bad.map((n) => `extension interdite : ${n}`));
+    const names = [...new Set(['manifest.json', 'server/rules.js', manifest.thumbnail, ...client])].sort();
     const zip = new yazl.ZipFile();
     for (const n of names) zip.addFile(path.join(stage, n), n, { mtime: FIXED_DATE, mode: 0o100644 });
     zip.end();
