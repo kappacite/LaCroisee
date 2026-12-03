@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AdminPage } from './pages/admin';
 import { CatalogPage } from './pages/catalog';
 import { RoomPage } from './pages/room';
 import { useRoute } from './router';
@@ -57,7 +58,7 @@ export function App() {
       <main className="site-main">
         {route.name === 'catalog' && <CatalogPage />}
         {route.name === 'room' && <RoomPage key={route.code} code={route.code} />}
-        {route.name === 'admin' && <h1>Administration</h1>}
+        {route.name === 'admin' && <AdminPage />}
         {route.name === 'notFound' && (
           <>
             <h1>Page introuvable</h1>
