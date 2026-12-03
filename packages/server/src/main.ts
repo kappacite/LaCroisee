@@ -104,7 +104,8 @@ export async function startServer(
     });
     const host = config.host === '0.0.0.0' ? '127.0.0.1' : config.host;
     const url = `http://${host}:${(srv.address() as AddressInfo).port}`;
-    log('info', 'serveur démarré', { url });
+    log('info', 'serveur démarré', { url, webDir: config.webDir });
+    if (!config.webDir) log('warn', "site web absent : seule l'API répond");
     return { url, close };
   } catch (e) {
     await close();

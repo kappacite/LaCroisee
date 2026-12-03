@@ -2,6 +2,7 @@ import http from 'node:http';
 import { InstallError } from '../plugins/installer.js';
 import { ROOM_MESSAGES } from '../rooms/messages.js';
 import { RoomError, type RoomErrorCode } from '../rooms/rooms.js';
+import { serveWeb } from './web.js';
 import { buildRoutes, HttpError, type HttpDeps } from './routes.js';
 
 const ROOM_STATUS: Record<RoomErrorCode, number> = {
@@ -59,6 +60,9 @@ export function createHttpServer(deps: HttpDeps & { log?: (msg: string, detail?:
           if (reply) send(reply.status, reply.body);
           return;
         }
+        const web = deps.config.webDir;
+        const isWebPath = !['/api', '/plugins', '/ws'].some((x) => p === x || p.startsWith(`${x}/`));
+        if (!pathMatched && web && isWebPath && (req.method === 'GET' || req.method === 'HEAD') && serveWeb(req, res, web)) return;
         throw pathMatched ? new HttpError(405, 'METHOD_NOT_ALLOWED', 'méthode non autorisée') : new HttpError(404, 'NOT_FOUND', 'introuvable');
       } catch (e) {
         const h = toHttpError(e, log);

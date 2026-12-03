@@ -1,4 +1,6 @@
-import { resolve } from 'node:path';
+import fs from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from '../src/config.js';
 
@@ -7,7 +9,7 @@ const ok = { ADMIN_TOKEN: TOKEN, ALLOWED_ORIGINS: 'http://localhost:5173, https:
 
 describe('loadConfig', () => {
   it('applies defaults and normalises', () => {
-    const c = loadConfig(ok);
+    const c = loadConfig({ ...ok, WEB_DIR: resolve('does-not-exist-web-dir') });
     expect(c).toEqual({
       port: 3000,
       host: '0.0.0.0',
@@ -15,8 +17,17 @@ describe('loadConfig', () => {
       adminToken: TOKEN,
       allowedOrigins: ['http://localhost:5173', 'https://a.example'],
       purgeAfterDays: 7,
+      webDir: null, // WEB_DIR points to a missing dir
     });
     expect(Object.isFrozen(c)).toBe(true);
+  });
+  it('returns WEB_DIR when it exists', () => {
+    const dir = fs.mkdtempSync(join(tmpdir(), 'wg-cfg-'));
+    try {
+      expect(loadConfig({ ...ok, WEB_DIR: dir }).webDir).toBe(resolve(dir));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
   it('reads overrides', () => {
     const c = loadConfig({ ...ok, PORT: '8080', HOST: '127.0.0.1', DATA_DIR: 'd', PURGE_AFTER_DAYS: '3' });

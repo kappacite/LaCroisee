@@ -7,13 +7,14 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -b && node packages/server/scripts/build-runner.mjs packages/server/dist/sandbox-runner.mjs",
+    "build": "tsc -b && node packages/server/scripts/build-runner.mjs packages/server/dist/sandbox-runner.mjs && corepack pnpm --filter @webgames/web build",
     "test": "vitest run",
-    "typecheck": "tsc -b && tsc -p packages/engine/tsconfig.test.json && tsc -p packages/sdk/tsconfig.test.json && tsc -p packages/server/tsconfig.test.json",
+    "typecheck": "tsc -b && tsc -p packages/engine/tsconfig.test.json && tsc -p packages/sdk/tsconfig.test.json && tsc -p packages/server/tsconfig.test.json && tsc -p packages/web",
     "lint": "eslint ."
   },
   "devDependencies": {
     "eslint": "^10.16.0",
+    "jsdom": "^31.0.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"

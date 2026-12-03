@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import yauzl from 'yauzl';
 import { pack, PackError } from '../src/cli/pack.js';
+import { readPluginZip } from '../src/plugin-zip.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/tictactoe', import.meta.url));
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'wg-pack-'));
@@ -39,9 +40,15 @@ describe('pack', () => {
     expect(path.basename(zipPath)).toBe('tictactoe-1.0.0.zip');
     expect(manifest.id).toBe('tictactoe');
     const files = await readZip(zipPath);
-    expect([...files.keys()].sort()).toEqual(
-      ['client/index.html', 'client/main.js', 'manifest.json', 'server/rules.js', 'thumbnail.svg'],
-    );
+    const names = [...files.keys()];
+    expect(names).toEqual([...names].sort());
+    for (const n of ['client/index.html', 'client/main.js', 'client/main.css', 'manifest.json', 'server/rules.js', 'thumbnail.svg']) {
+      expect(names).toContain(n);
+    }
+    expect(names.some((n) => /^client\/assets\/.+\.woff2$/.test(n))).toBe(true);
+    expect(files.get('client/index.html')!.toString()).toContain('main.css');
+    expect(files.get('client/main.css')!.toString()).toContain('--wg-accent');
+    await readPluginZip(fs.readFileSync(zipPath));
     const rules = files.get('server/rules.js')!.toString();
     expect(rules).not.toMatch(/^\s*import\s/m);
     const dir = tmp();

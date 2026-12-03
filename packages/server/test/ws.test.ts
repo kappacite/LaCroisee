@@ -53,7 +53,7 @@ async function setup(opts: { authTimeoutMs?: number } = {}) {
   await reg.install(tttZip);
   await reg.install(secretZip);
   rooms = createRoomService({ store, registry: reg });
-  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: 'x'.repeat(32), allowedOrigins: [ORIGIN], purgeAfterDays: 7 };
+  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: 'x'.repeat(32), allowedOrigins: [ORIGIN], purgeAfterDays: 7, webDir: null };
   srv = createHttpServer({ config, registry: reg, rooms });
   wsh = attachWebSocket(srv, { rooms, config, log: (...a) => logs.push(a), ...opts });
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
@@ -137,10 +137,10 @@ describe('websocket transport', () => {
     expect((await connect({ origin: ORIGIN }, '/ws?x=1')).ws.readyState).toBe(WebSocket.OPEN);
   });
 
-  it('closes 4401 without auth in time', async () => {
+  it('closes 4408 without auth in time', async () => {
     await setup({ authTimeoutMs: 50 });
     const c = await connect();
-    expect(await c.closed).toBe(4401);
+    expect(await c.closed).toBe(4408);
   });
 
   it('bad token -> BAD_TOKEN + 4401; message before auth -> NOT_AUTHENTICATED + 4401', async () => {

@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 export interface ServerConfig {
@@ -8,6 +10,8 @@ export interface ServerConfig {
   adminToken: string;
   allowedOrigins: string[];
   purgeAfterDays: number;
+  /** Built web site (SPA); null = API only. */
+  webDir: string | null;
 }
 
 export class ConfigError extends Error {}
@@ -37,7 +41,11 @@ const schema = z.object({
     .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
     .pipe(z.array(origin).min(1, 'at least one origin required')),
   PURGE_AFTER_DAYS: int(1, Number.MAX_SAFE_INTEGER).default(7),
+  WEB_DIR: z.string().min(1).optional(),
 });
+
+// packages/server/{src,dist} -> packages/web/dist
+const DEFAULT_WEB_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
 export function loadConfig(env: Record<string, string | undefined>): ServerConfig {
   const r = schema.safeParse(env);
@@ -53,5 +61,6 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     adminToken: d.ADMIN_TOKEN,
     allowedOrigins: d.ALLOWED_ORIGINS,
     purgeAfterDays: d.PURGE_AFTER_DAYS,
+    webDir: ((w) => (fs.existsSync(w) ? w : null))(d.WEB_DIR ? resolve(d.WEB_DIR) : DEFAULT_WEB_DIR),
   });
 }

@@ -24,7 +24,7 @@ let dataDir: string;
 let running: RunningServer | undefined;
 const quiet = () => {};
 const cfg = (over: Partial<ServerConfig> = {}): ServerConfig => ({
-  port: 0, host: '127.0.0.1', dataDir, adminToken: 'a'.repeat(40), allowedOrigins: ['http://localhost'], purgeAfterDays: 7, ...over,
+  port: 0, host: '127.0.0.1', dataDir, adminToken: 'a'.repeat(40), allowedOrigins: ['http://localhost'], purgeAfterDays: 7, webDir: null, ...over,
 });
 const start = async (over: Partial<ServerConfig> = {}) => (running = await startServer(cfg(over), { runnerPath, log: quiet }));
 afterEach(async () => {
@@ -49,6 +49,14 @@ describe('startServer', () => {
     await s.close(); // idempotent
     running = await startServer(cfg({ port }), { runnerPath, log: quiet });
     expect(new URL(running.url).port).toBe(String(port));
+  });
+
+  it('logs webDir (null when absent) and warns when the site is missing', async () => {
+    fresh();
+    const logs: [string, string, Record<string, unknown> | undefined][] = [];
+    running = await startServer(cfg(), { runnerPath, log: (l, m, d) => void logs.push([l, m, d]) });
+    expect(logs.find((l) => l[1] === 'serveur démarré')![2]).toMatchObject({ webDir: null });
+    expect(logs).toContainEqual(['warn', "site web absent : seule l'API répond", undefined]);
   });
 
   it('installs inbox zips, deletes them; rejects bad ones', async () => {
