@@ -7,7 +7,13 @@ export function parseRoute(pathname: string): Route {
   if (pathname === '/') return { name: 'catalog' };
   if (pathname === '/admin') return { name: 'admin' };
   const m = /^\/r\/([^/]+)$/.exec(pathname);
-  if (m?.[1]) return { name: 'room', code: normalizeCode(decodeURIComponent(m[1])) };
+  if (m?.[1]) {
+    try {
+      return { name: 'room', code: normalizeCode(decodeURIComponent(m[1])) };
+    } catch {
+      return { name: 'notFound' }; // URI malformée
+    }
+  }
   return { name: 'notFound' };
 }
 

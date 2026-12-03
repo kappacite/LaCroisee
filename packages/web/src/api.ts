@@ -33,7 +33,12 @@ async function call<T>(method: string, path: string, opts: { token?: string; jso
     headers['content-type'] = opts.type ?? 'application/octet-stream';
     body = opts.body;
   }
-  const res = await fetch(path, { method, headers, body });
+  let res: Response;
+  try {
+    res = await fetch(path, { method, headers, body });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Connexion au serveur impossible');
+  }
   let data: unknown;
   try {
     data = await res.json();

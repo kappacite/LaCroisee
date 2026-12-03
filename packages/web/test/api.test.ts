@@ -35,3 +35,8 @@ test('upload : content-type zip et Bearer', async () => {
   expect(init.headers).toMatchObject({ 'content-type': 'application/zip', authorization: 'Bearer tok' });
   expect(init.body).toBe(zip);
 });
+
+test('échec réseau → NETWORK', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fail')));
+  await expect(api.catalog()).rejects.toMatchObject({ status: 0, code: 'NETWORK' });
+});

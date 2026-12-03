@@ -7,5 +7,5 @@ export default defineConfig({
   plugins: [react()],
   resolve: { conditions: ['source', 'module', 'browser', 'development|production'] },
   server: { proxy: { '/api': target, '/plugins': target, '/ws': { target, ws: true } } },
-  build: { outDir: 'dist' },
+  build: { outDir: 'dist', assetsInlineLimit: 0 },
 });

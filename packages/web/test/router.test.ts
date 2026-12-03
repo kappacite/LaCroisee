@@ -7,6 +7,7 @@ test('parseRoute', () => {
   expect(parseRoute('/admin')).toEqual({ name: 'admin' });
   expect(parseRoute('/')).toEqual({ name: 'catalog' });
   expect(parseRoute('/x')).toEqual({ name: 'notFound' });
+  expect(parseRoute('/r/%E0%A4%A')).toEqual({ name: 'notFound' });
 });
 
 test('navigate pousse l’historique et notifie', () => {
