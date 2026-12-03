@@ -18,7 +18,7 @@ const TTT_DIR = fileURLToPath(new URL('../../sdk/test/fixtures/tictactoe', impor
 
 const packDir = async (dir: string) => fs.readFileSync((await pack(dir, { outDir: root, skipChecks: true })).zipPath);
 // inside the package so the copy resolves @webgames/sdk from server/node_modules
-const TTT11_DIR = fileURLToPath(new URL('./.tmp-ttt11', import.meta.url));
+const TTT11_DIR = fileURLToPath(new URL('./.tmp-test-ttt11', import.meta.url));
 afterAll(() => fs.rmSync(TTT11_DIR, { recursive: true, force: true }));
 let tttZip: Buffer;
 let ttt11Zip: Buffer;
