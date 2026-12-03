@@ -55,7 +55,9 @@ export function connect<V = unknown>(opts: { win?: Window; parent?: Window } = {
         if (me !== null) for (const cb of [...viewCbs]) cb(last, me);
         break;
       case 'error': {
-        const { code, message, detail } = m;
+        const { code, detail } = m;
+        const d = detail as { message?: unknown } | null;
+        const message = typeof d?.message === 'string' ? d.message : m.message;
         for (const cb of [...errCbs]) cb({ code, message, detail });
         break;
       }

@@ -119,6 +119,15 @@ describe('connect', () => {
     send({ wg: 1, type: 'error', code: 'c', message: 'm' });
     expect(e).toHaveBeenCalledWith({ code: 'c', message: 'm' });
   });
+
+  it('surfaces detail.message as the message', () => {
+    const { send, client } = setup();
+    const e = vi.fn();
+    client.onError(e);
+    const detail = { code: 'INVALID_MOVE', message: 'Ce mot est sur la grille' };
+    send({ wg: 1, type: 'error', code: 'ACTION_REJECTED', message: 'Action refusée.', detail });
+    expect(e).toHaveBeenCalledWith({ code: 'ACTION_REJECTED', message: 'Ce mot est sur la grille', detail });
+  });
 });
 
 describe('guards', () => {
