@@ -45,7 +45,7 @@ interface Client {
 let dataDir: string;
 let running: RunningServer | undefined;
 const sockets: WebSocket[] = [];
-const cfg = (): ServerConfig => ({ port: 0, host: '127.0.0.1', dataDir, adminToken: ADMIN, allowedOrigins: [ORIGIN], purgeAfterDays: 7, webDir: null });
+const cfg = (): ServerConfig => ({ port: 0, host: '127.0.0.1', dataDir, adminToken: ADMIN, allowedOrigins: [ORIGIN], purgeAfterDays: 7, webDir: null, trustProxy: false, bundledPluginsDir: null });
 const boot = async () => (running = await startServer(cfg(), { runnerPath, log: () => {} }));
 const fresh = async () => {
   dataDir = fs.mkdtempSync(path.join(root, 'd-'));

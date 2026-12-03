@@ -40,6 +40,27 @@ async function processInbox(dir: string, registry: PluginRegistry, log: Logger):
   }
 }
 
+/** Installs `*.zip` of a read-only folder; never moves/deletes files, never throws. Same sha = no-op. */
+async function installBundled(dir: string, registry: PluginRegistry, log: Logger): Promise<void> {
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir).filter((n) => n.endsWith('.zip')).sort();
+  } catch (e) {
+    log('warn', 'jeux embarqués: dossier illisible', { dir, error: e instanceof Error ? e.message : String(e) });
+    return;
+  }
+  for (const name of names) {
+    try {
+      await registry.install(fs.readFileSync(path.join(dir, name)));
+    } catch (e) {
+      if (e instanceof InstallError && e.code === 'ALREADY_INSTALLED') {
+        log('warn', 'jeu embarqué modifié sans changer de version', { file: name, code: e.code, error: e.message });
+      } else if (e instanceof InstallError) log('warn', 'jeu embarqué rejeté', { file: name, code: e.code, errors: e.errors });
+      else log('warn', 'jeu embarqué rejeté', { file: name, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+}
+
 export async function startServer(
   config: ServerConfig,
   opts: { runnerPath?: string; now?: () => number; log?: Logger } = {},
@@ -72,6 +93,7 @@ export async function startServer(
     })());
 
   try {
+    if (config.bundledPluginsDir) await installBundled(config.bundledPluginsDir, registry, log);
     await processInbox(path.join(config.dataDir, 'inbox'), registry, log);
 
     const purge = () => {
