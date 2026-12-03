@@ -85,6 +85,15 @@ describe('create-game', () => {
     await expect(createGame({ id: 'mon-jeu', dir })).rejects.toThrow(/existe/);
   });
 
+  it('a game created from the template passes its own simulation', async () => {
+    const folder = await createGame({ id: 'sim-jeu', dir: path.join(repoTmp, 'sim') });
+    fs.mkdirSync(path.join(folder, 'node_modules/@webgames'), { recursive: true });
+    fs.symlinkSync(sdkDir, path.join(folder, 'node_modules/@webgames/sdk'), 'junction');
+    const s = sink();
+    await runSimulate({ pluginDir: folder, games: 50, players: 2, out: s.w });
+    expect(s.text().trim().split('\n')).toHaveLength(50);
+  });
+
   it('rejects invalid ids without touching disk', async () => {
     const dir = path.join(tmp(), 'plugins');
     await expect(createGame({ id: 'Mon Jeu', dir })).rejects.toThrow(/invalide/);
