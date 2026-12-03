@@ -42,7 +42,6 @@ export interface RoomService {
   subscribe(code: string, listener: (e: RoomEvent) => void): () => void;
 }
 
-const unavailable = (e: unknown) => new RoomError('RULES_UNAVAILABLE', `rules unavailable: ${e instanceof Error ? e.message : String(e)}`);
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 function cleanName(raw: unknown): string {
@@ -73,6 +72,11 @@ export function createRoomService(opts: {
   const { store, registry } = opts;
   const now = opts.now ?? Date.now;
   const log = opts.log ?? (() => {});
+  // underlying sandbox/plugin error is logged server-side only; clients get a fixed message
+  const unavailable = (e: unknown) => {
+    log('rules unavailable', e instanceof Error ? e : new Error(String(e)));
+    return new RoomError('RULES_UNAVAILABLE', 'rules unavailable');
+  };
   const listeners = new Map<string, Set<(e: RoomEvent) => void>>();
   const queues = new Map<string, Promise<void>>();
 

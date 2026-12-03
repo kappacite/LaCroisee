@@ -212,12 +212,14 @@ describe('room service', () => {
     expect(store.getRoom(code)?.result).toEqual({ winners: ['1'] });
   });
 
-  it('sandbox failure: RULES_UNAVAILABLE and stored match untouched', async () => {
-    await setup();
+  it('sandbox failure: RULES_UNAVAILABLE, logged, stored match untouched', async () => {
+    const logs: string[] = [];
+    await setup((m) => logs.push(m));
     const { code, t0 } = await twoPlayers('trap');
     await svc.start(t0);
     const before = structuredClone(store.getRoom(code));
     expect((await err(svc.act(t0, place(0))))?.code).toBe('RULES_UNAVAILABLE');
+    expect(logs).toContain('rules unavailable');
     expect(store.getRoom(code)).toEqual(before);
     expect(store.getActions(code)).toEqual([]);
   });
@@ -236,7 +238,7 @@ describe('room service', () => {
     sb.viewsFor = orig;
     expect(store.getRoom(code)?.match?.seq).toBe(1);
     expect(events).toEqual([]);
-    expect(logs).toEqual(['viewsFor failed after commit']);
+    expect(logs).toContain('viewsFor failed after commit');
   });
 
   it('malformed sandbox output is RULES_UNAVAILABLE', async () => {
