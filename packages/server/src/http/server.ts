@@ -61,7 +61,7 @@ export function createHttpServer(deps: HttpDeps & { log?: (msg: string, detail?:
           return;
         }
         const web = deps.config.webDir;
-        const isWebPath = !p.startsWith('/api/') && !p.startsWith('/plugins/');
+        const isWebPath = !['/api', '/plugins', '/ws'].some((x) => p === x || p.startsWith(`${x}/`));
         if (!pathMatched && web && isWebPath && (req.method === 'GET' || req.method === 'HEAD') && serveWeb(req, res, web)) return;
         throw pathMatched ? new HttpError(405, 'METHOD_NOT_ALLOWED', 'méthode non autorisée') : new HttpError(404, 'NOT_FOUND', 'introuvable');
       } catch (e) {

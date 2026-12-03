@@ -81,7 +81,7 @@ describe('web site', () => {
   it('leaves /api untouched and does not SPA-fallback it', async () => {
     await setup(webDir);
     expect(await (await fetch(`${base}/api/catalog`)).json()).toEqual([]);
-    expect((await fetch(`${base}/api/nope`)).status).toBe(404);
+    for (const p of ['/api', '/api/nope', '/plugins', '/ws', '/ws/x']) expect((await fetch(`${base}${p}`)).status).toBe(404);
     expect((await fetch(`${base}/`, { method: 'POST' })).status).toBe(404);
   });
   it('HEAD / is 200 without a body', async () => {
