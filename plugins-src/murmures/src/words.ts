@@ -1,0 +1,71 @@
+/** NFD, strips diacritics, lowercase, trim: « Forêt » → « foret ». */
+export function normalize(w: string): string {
+  return w.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+
+// Common French nouns, hand-picked: objects, animals, places, nature. Never « indice » (see legalActions).
+export const WORDS: readonly string[] = [
+  // objets
+  'table', 'chaise', 'lampe', 'clé', 'porte', 'fenêtre', 'miroir', 'livre', 'crayon', 'stylo',
+  'cahier', 'règle', 'ciseaux', 'colle', 'gomme', 'sac', 'valise', 'parapluie', 'chapeau', 'bonnet',
+  'écharpe', 'gant', 'botte', 'chaussure', 'sandale', 'chaussette', 'manteau', 'veste', 'robe', 'jupe',
+  'pantalon', 'chemise', 'cravate', 'ceinture', 'bouton', 'aiguille', 'fil', 'bouteille', 'verre', 'tasse',
+  'bol', 'assiette', 'fourchette', 'couteau', 'cuillère', 'casserole', 'poêle', 'four', 'frigo', 'théière',
+  'horloge', 'montre', 'réveil', 'téléphone', 'radio', 'télévision', 'ordinateur', 'écran', 'clavier', 'souris',
+  'câble', 'pile', 'ampoule', 'bougie', 'allumette', 'balai', 'seau', 'éponge', 'savon', 'serviette',
+  'brosse', 'peigne', 'oreiller', 'couverture', 'lit', 'armoire', 'tiroir', 'étagère', 'canapé', 'tapis',
+  'rideau', 'coussin', 'vase', 'cadre', 'tableau', 'statue', 'ballon', 'balle', 'raquette', 'filet',
+  'vélo', 'voiture', 'camion', 'bus', 'train', 'avion', 'bateau', 'fusée', 'moto', 'trottinette',
+  'roue', 'moteur', 'volant', 'pneu', 'ancre', 'voile', 'rame', 'boussole', 'carte', 'lettre',
+  'enveloppe', 'timbre', 'journal', 'affiche', 'drapeau', 'couronne', 'épée', 'bouclier', 'flèche', 'arc',
+  'tambour', 'guitare', 'piano', 'violon', 'flûte', 'trompette', 'cloche', 'sifflet', 'masque', 'costume',
+  'jouet', 'poupée', 'toupie', 'cerf', 'puzzle', 'dé', 'jeton', 'pion', 'domino', 'billet',
+  'pièce', 'trésor', 'coffre', 'boîte', 'panier', 'corde', 'chaîne', 'cadenas', 'marteau', 'clou',
+  'vis', 'scie', 'pelle', 'râteau', 'échelle', 'brouette', 'tuyau', 'robinet', 'baignoire', 'douche',
+  'lunettes', 'jumelles', 'loupe', 'appareil', 'caméra', 'télescope', 'aimant', 'batterie', 'cerceau', 'trampoline',
+  'balançoire', 'toboggan', 'hamac', 'tente', 'lanterne', 'sablier', 'globe', 'plume', 'encre', 'pinceau',
+  'peinture', 'craie', 'tablier', 'gâteau', 'pain', 'fromage', 'beurre', 'confiture', 'miel', 'chocolat',
+  'bonbon', 'biscuit', 'tarte', 'crêpe', 'soupe', 'salade', 'pizza', 'sucre', 'sel', 'poivre',
+  'café', 'thé', 'lait', 'jus', 'œuf', 'riz', 'pâtes', 'glace', 'sirop', 'sandwich',
+  // animaux
+  'chat', 'chien', 'cheval', 'vache', 'cochon', 'mouton', 'chèvre', 'poule', 'coq', 'canard',
+  'oie', 'dinde', 'lapin', 'âne', 'taureau', 'renard', 'loup', 'ours', 'lion', 'tigre',
+  'éléphant', 'girafe', 'zèbre', 'singe', 'gorille', 'panda', 'koala', 'kangourou', 'chameau', 'hippopotame',
+  'rhinocéros', 'crocodile', 'serpent', 'tortue', 'lézard', 'grenouille', 'crapaud', 'escargot', 'limace', 'ver',
+  'abeille', 'guêpe', 'fourmi', 'mouche', 'moustique', 'papillon', 'coccinelle', 'araignée', 'scorpion', 'criquet',
+  'aigle', 'hibou', 'chouette', 'corbeau', 'pigeon', 'moineau', 'mouette', 'pingouin', 'perroquet', 'cygne',
+  'paon', 'autruche', 'flamant', 'cigogne', 'pélican', 'baleine', 'dauphin', 'requin', 'phoque', 'morse',
+  'pieuvre', 'méduse', 'crabe', 'homard', 'crevette', 'saumon', 'truite', 'sardine', 'thon', 'hérisson',
+  'écureuil', 'castor', 'blaireau', 'taupe', 'rat', 'hamster', 'vautour', 'biche', 'sanglier', 'élan',
+  'bison', 'lama', 'zébu', 'yack', 'poussin', 'chenille', 'libellule', 'colibri', 'dragon', 'licorne',
+  // lieux
+  'maison', 'école', 'église', 'château', 'palais', 'tour', 'pont', 'route', 'rue', 'place',
+  'marché', 'magasin', 'boulangerie', 'pharmacie', 'hôpital', 'gare', 'port', 'aéroport', 'musée', 'cinéma',
+  'théâtre', 'cirque', 'stade', 'piscine', 'parc', 'jardin', 'ferme', 'grange', 'moulin', 'phare',
+  'village', 'ville', 'capitale', 'quartier', 'banlieue', 'campagne', 'usine', 'bureau', 'bibliothèque', 'laboratoire',
+  'cuisine', 'salon', 'chambre', 'grenier', 'cave', 'garage', 'couloir', 'escalier', 'balcon', 'terrasse',
+  'toit', 'cheminée', 'mur', 'plafond', 'sol', 'cour', 'restaurant', 'hôtel', 'banque', 'poste',
+  'prison', 'zoo', 'aquarium', 'tunnel', 'mine', 'puits', 'fontaine', 'kiosque', 'cabane', 'igloo',
+  'pyramide', 'temple', 'arène', 'ruine', 'royaume', 'pays', 'frontière', 'désert', 'oasis', 'jungle',
+  // nature
+  'arbre', 'forêt', 'bois', 'feuille', 'branche', 'racine', 'tronc', 'fleur', 'rose', 'tulipe',
+  'marguerite', 'tournesol', 'herbe', 'mousse', 'champignon', 'fougère', 'cactus', 'palmier', 'sapin', 'chêne',
+  'érable', 'saule', 'bambou', 'graine', 'fruit', 'pomme', 'poire', 'cerise', 'fraise', 'framboise',
+  'orange', 'citron', 'banane', 'raisin', 'pêche', 'abricot', 'prune', 'melon', 'ananas', 'noix',
+  'carotte', 'tomate', 'chou', 'navet', 'poireau', 'oignon', 'radis', 'citrouille', 'courgette', 'haricot',
+  'montagne', 'colline', 'vallée', 'falaise', 'grotte', 'volcan', 'glacier', 'rocher', 'caillou', 'sable',
+  'plage', 'mer', 'océan', 'lac', 'étang', 'rivière', 'fleuve', 'ruisseau', 'cascade', 'source',
+  'île', 'marais', 'prairie', 'champ', 'vague', 'marée', 'écume', 'coquillage', 'corail', 'algue',
+  'ciel', 'nuage', 'pluie', 'neige', 'grêle', 'orage', 'éclair', 'tonnerre', 'vent', 'tempête',
+  'brouillard', 'bourgeon', 'soleil', 'lune', 'étoile', 'comète', 'planète', 'galaxie', 'aube', 'crépuscule',
+  'nuit', 'jour', 'saison', 'printemps', 'été', 'automne', 'hiver', 'feu', 'flamme', 'fumée',
+  'cendre', 'terre', 'boue', 'poussière', 'pierre', 'cristal', 'diamant', 'perle', 'or', 'argent',
+  'fer', 'cuivre', 'bronze', 'charbon', 'glaçon', 'givre', 'rosée', 'brise', 'horizon', 'ombre',
+  // divers
+  'roi', 'reine', 'prince', 'princesse', 'chevalier', 'pirate', 'fantôme', 'sorcier', 'géant', 'lutin',
+  'robot', 'docteur', 'pompier', 'facteur', 'cuisinier', 'jardinier', 'pilote', 'marin', 'clown', 'magicien',
+  'musique', 'chanson', 'danse', 'fête', 'cadeau', 'anniversaire', 'vacances', 'voyage', 'aventure', 'secret',
+  'rêve', 'histoire', 'conte', 'énigme', 'mystère', 'question', 'réponse', 'idée', 'souvenir', 'surprise',
+  'cœur', 'main', 'pied', 'tête', 'œil', 'nez', 'bouche', 'dent', 'oreille', 'cheveu',
+  'bras', 'jambe', 'genou', 'doigt', 'épaule', 'dos', 'ventre', 'cou', 'sourire', 'voix',
+];
