@@ -99,7 +99,7 @@ node packages/sdk/dist/cli/index.js pack plugins-src/mon-jeu --out ./data/inbox
   `node packages/server/dist/cli.js export --plugin mon-jeu --out parties.jsonl` ; sous Docker, voir [deploiement.md](deploiement.md#7-export-pour-lia).
 
 ## 9. Limites v1
-- `legalActions` est obligatoire pour `simulate`, `replay` et les bots (sans lui : `NO_LEGAL_ACTIONS_FN`).
+- `legalActions` est obligatoire pour `simulate` et les bots (sans lui : `NO_LEGAL_ACTIONS_FN`) ; `replay` fonctionne sans, mais les coups légaux de chaque pas sont alors vides.
 - Pas de départ de joueur en cours de partie : prévois la partie comme un tout.
 - Deux onglets d'un même navigateur partagent la même session : pour tester à plusieurs, utilise des navigateurs ou profils différents.
 - Pas de timers : ni côté règles (pas de temps réel), ni de chrono de tour imposé par la plateforme.
