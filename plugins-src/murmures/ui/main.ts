@@ -66,19 +66,25 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
   for (let n = 1; n <= 9; n++) select.append(new Option(String(n), String(n)));
   const selectLabel = el('label', '', 'Nombre');
   selectLabel.htmlFor = select.id;
-  const send = el('button', 'wg-btn', "Donner l'indice");
-  send.type = 'submit';
+  const sendBtn = el('button', 'wg-btn', "Donner l'indice");
+  sendBtn.type = 'button';
   const wordField = el('div', 'mm-field mm-field--word');
   wordField.append(inputLabel, input);
   const countField = el('div', 'mm-field');
   countField.append(selectLabel, select);
-  form.append(wordField, countField, send);
+  form.append(wordField, countField, sendBtn);
   form.hidden = true;
   // keep the typed text: a rejection arrives through onError
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    client.act('clue', { word: input.value.trim(), count: Number(select.value) });
+  // the iframe has no allow-forms: submission is blocked, so use click/keydown only
+  const send = () => client.act('clue', { word: input.value.trim(), count: Number(select.value) });
+  sendBtn.onclick = send;
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      send();
+    }
   };
+  form.onsubmit = (e) => e.preventDefault();
 
   const stop = el('button', 'wg-btn wg-btn--ghost', "On s'arrête là");
   stop.type = 'button';

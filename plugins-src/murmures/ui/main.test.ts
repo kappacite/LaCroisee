@@ -84,13 +84,21 @@ describe('murmures ui', () => {
   it('lets the captain give a clue in the indice phase', () => {
     const { root, client, show } = setup('0');
     show(view('0'));
-    const form = root.querySelector('form')!;
-    expect(form.hidden).toBe(false);
+    expect(root.querySelector('form')!.hidden).toBe(false);
     root.querySelector<HTMLInputElement>('input')!.value = '  rivière ';
     root.querySelector<HTMLSelectElement>('select')!.value = '3';
-    form.requestSubmit();
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === "Donner l'indice")!.click();
     expect(client.act).toHaveBeenCalledWith('clue', { word: 'rivière', count: 3 });
     expect(root.querySelector<HTMLInputElement>('input')!.value).toBe('  rivière ');
+  });
+
+  it('sends the clue on Enter in the input (no form submission in the sandbox)', () => {
+    const { root, client, show } = setup('0');
+    show(view('0'));
+    const input = root.querySelector<HTMLInputElement>('input')!;
+    input.value = 'rivière';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(client.act).toHaveBeenCalledWith('clue', { word: 'rivière', count: 1 });
   });
 
   it('sends a guess when a guesser of the playing team clicks a cell', () => {

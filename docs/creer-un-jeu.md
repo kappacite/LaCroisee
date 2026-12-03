@@ -65,6 +65,7 @@ if (app) mount(app, connect<View>());
 - `theme.css` : variables `--wg-bg`, `--wg-surface`, `--wg-text`, `--wg-muted`, `--wg-accent`, `--wg-danger`, `--wg-space-*`, `--wg-radius`,
   `--wg-game-1..4` (couleurs de sièges) ; classes `wg-btn`, `wg-btn--ghost`, `wg-card`, `wg-badge`, `wg-toast`, `wg-sr-only`.
   Clair et sombre sont automatiques (l'hôte fixe `data-theme`) : n'utilise que les variables, pas de couleurs en dur.
+- L'iframe n'a pas `allow-forms` : l'envoi d'un formulaire (clic, Entrée) ne fait rien. Utilise des `<button type="button">` avec `click` et un `keydown` Entrée, jamais `<form method="dialog">`.
 - Accessibilité : vrais `<button>`, `aria-label` sur les icônes, `aria-live` pour l'état de la partie, `role="alert"` sur les erreurs,
   contraste suffisant (`--wg-game-ink` sur les couleurs de siège), pas d'information portée par la couleur seule.
 
