@@ -114,8 +114,12 @@ export function openConnection(
     },
     act(name, payload) {
       if (dead) return;
-      if (state === 'open') send({ v: 1, type: 'action', name, payload });
-      else offline();
+      if (state !== 'open') return offline();
+      try {
+        send({ v: 1, type: 'action', name, payload });
+      } catch {
+        emit('error', { code: 'ACTION_REJECTED', message: 'Action invalide' });
+      }
     },
     close() {
       if (dead) return;

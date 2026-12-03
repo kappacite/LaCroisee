@@ -137,10 +137,10 @@ describe('websocket transport', () => {
     expect((await connect({ origin: ORIGIN }, '/ws?x=1')).ws.readyState).toBe(WebSocket.OPEN);
   });
 
-  it('closes 4401 without auth in time', async () => {
+  it('closes 4408 without auth in time', async () => {
     await setup({ authTimeoutMs: 50 });
     const c = await connect();
-    expect(await c.closed).toBe(4401);
+    expect(await c.closed).toBe(4408);
   });
 
   it('bad token -> BAD_TOKEN + 4401; message before auth -> NOT_AUTHENTICATED + 4401', async () => {

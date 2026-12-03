@@ -92,7 +92,7 @@ export function attachWebSocket(server: http.Server, deps: WsDeps): { close(): P
     };
 
     const authTimer = setTimeout(() => {
-      if (!token) closeWith(4401, 'auth timeout');
+      if (!token) closeWith(4408, 'auth timeout');
     }, authTimeoutMs);
     ws.on('close', () => {
       clearTimeout(authTimer);

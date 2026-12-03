@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LobbyInfo } from '@webgames/server';
 import { api } from '../api';
 import { openConnection, type ConnectionState, type GameConnection } from '../connection';
@@ -127,6 +127,8 @@ export function RoomPage({ code }: { code: string }) {
   const [hasView, setHasView] = useState(false);
   const [toastNode, toast] = useToast();
   const token = session?.token;
+  const inGame = useRef(false); // PluginFrame affiché : il relaie OFFLINE au jeu
+  inGame.current = !!lobby && (lobby.status !== 'lobby' || hasView);
 
   // Une seule connexion par (salon, jeton) : PluginFrame perd sa poignée de main si elle change.
   useEffect(() => {
@@ -144,7 +146,7 @@ export function RoomPage({ code }: { code: string }) {
           c.close();
           setSession(null);
           toast('Ta session a expiré, rejoins le salon.');
-        } else if (e.code !== 'ACTION_REJECTED') toast(e.message); // ACTION_REJECTED : relayé au jeu
+        } else if (e.code !== 'ACTION_REJECTED' && !(e.code === 'OFFLINE' && inGame.current)) toast(e.message); // relayés au jeu
       }),
     ];
     return () => {

@@ -51,6 +51,14 @@ describe('startServer', () => {
     expect(new URL(running.url).port).toBe(String(port));
   });
 
+  it('logs webDir (null when absent) and warns when the site is missing', async () => {
+    fresh();
+    const logs: [string, string, Record<string, unknown> | undefined][] = [];
+    running = await startServer(cfg(), { runnerPath, log: (l, m, d) => void logs.push([l, m, d]) });
+    expect(logs.find((l) => l[1] === 'serveur démarré')![2]).toMatchObject({ webDir: null });
+    expect(logs).toContainEqual(['warn', "site web absent : seule l'API répond", undefined]);
+  });
+
   it('installs inbox zips, deletes them; rejects bad ones', async () => {
     fresh();
     const inbox = path.join(dataDir, 'inbox');

@@ -225,6 +225,14 @@ test('erreur serveur -> toast', async () => {
   expect(el.querySelector('.wg-toast')!.textContent).toBe('Pas assez de joueurs.');
 });
 
+test('OFFLINE pendant la partie -> pas de toast (relayé au jeu)', async () => {
+  saveSession(CODE, { token: 't0', seat: '0' });
+  await render(`/r/${CODE}`);
+  fc.emit('lobby', lobbyInfo([host, guest], 'playing'));
+  fc.emit('error', { code: 'OFFLINE', message: 'Hors ligne' });
+  expect(el.querySelector('.wg-toast')).toBeNull();
+});
+
 test('bascule de thème : système -> clair -> sombre', async () => {
   await render('/');
   const b = el.querySelector<HTMLButtonElement>('button[aria-label^="Changer de thème"]')!;

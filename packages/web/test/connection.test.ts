@@ -110,6 +110,29 @@ test('4401 et 4400 -> closed définitif, pas de nouvelle socket', () => {
   }
 });
 
+test('4408 (auth timeout) -> reconnexion sans AUTH_REJECTED', () => {
+  const c = mk();
+  const errs: { code: string }[] = [];
+  c.on('error', (e) => errs.push(e));
+  last().drop(4408);
+  expect(c.state).toBe('reconnecting');
+  vi.advanceTimersByTime(500);
+  expect(FakeWS.all).toHaveLength(2);
+  expect(errs.map((e) => e.code)).not.toContain('AUTH_REJECTED');
+});
+
+test('act avec payload non sérialisable -> ACTION_REJECTED local, rien envoyé', () => {
+  const c = mk();
+  const errs: { code: string; message: string }[] = [];
+  c.on('error', (e) => errs.push(e));
+  last().open();
+  last().msg(welcome);
+  const n = last().sent.length;
+  c.act('x', 1n);
+  expect(errs).toEqual([{ code: 'ACTION_REJECTED', message: 'Action invalide' }]);
+  expect(last().sent).toHaveLength(n);
+});
+
 test('4429 -> reconnexion', () => {
   const c = mk();
   last().drop(4429);
