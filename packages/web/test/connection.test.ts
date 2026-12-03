@@ -98,8 +98,11 @@ test('4401 et 4400 -> closed définitif, pas de nouvelle socket', () => {
     FakeWS.all = [];
     const c = mk();
     const closed = vi.fn();
+    const errs: { code: string }[] = [];
     c.on('closed', closed);
+    c.on('error', (e) => errs.push(e));
     last().drop(code);
+    expect(errs.map((e) => e.code)).toEqual([code === 4401 ? 'AUTH_REJECTED' : 'PROTOCOL']);
     expect(c.state).toBe('closed');
     expect(closed).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(60000);

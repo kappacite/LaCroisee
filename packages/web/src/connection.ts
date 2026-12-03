@@ -74,6 +74,12 @@ export function openConnection(
       if (e.code === 4401 || e.code === 4400) {
         dead = true;
         setState('closed');
+        emit(
+          'error',
+          e.code === 4401
+            ? { code: 'AUTH_REJECTED', message: 'Session expirée ou invalide' }
+            : { code: 'PROTOCOL', message: 'Erreur de protocole' },
+        );
         emit('closed', { code: e.code, reason: e.reason });
         return;
       }
