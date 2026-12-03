@@ -160,3 +160,16 @@ test('abonné tardif reçoit la dernière vue; unsubscribe fonctionne', () => {
   last().msg({ v: 1, type: 'view', view: { n: 2 } });
   expect(cb).toHaveBeenCalledOnce();
 });
+
+test('message reçu après close() -> ignoré', () => {
+  const c = mk();
+  const cb = vi.fn();
+  c.on('welcome', cb);
+  c.on('view', cb);
+  const sock = last();
+  c.close();
+  sock.msg(welcome);
+  sock.msg({ v: 1, type: 'view', view: {} });
+  expect(cb).not.toHaveBeenCalled();
+  expect(c.state).toBe('closed');
+});

@@ -48,8 +48,12 @@ export function openConnection(
   function connect() {
     const sock = new WS(url);
     ws = sock;
-    sock.onopen = () => send({ v: 1, type: 'auth', token });
+    sock.onopen = () => {
+      if (dead || sock !== ws) return;
+      send({ v: 1, type: 'auth', token });
+    };
     sock.onmessage = (e) => {
+      if (dead || sock !== ws) return;
       let m: ServerMessage;
       try {
         m = JSON.parse(String(e.data)) as ServerMessage;
