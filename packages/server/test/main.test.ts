@@ -24,7 +24,7 @@ let dataDir: string;
 let running: RunningServer | undefined;
 const quiet = () => {};
 const cfg = (over: Partial<ServerConfig> = {}): ServerConfig => ({
-  port: 0, host: '127.0.0.1', dataDir, adminToken: 'a'.repeat(40), allowedOrigins: ['http://localhost'], purgeAfterDays: 7, ...over,
+  port: 0, host: '127.0.0.1', dataDir, adminToken: 'a'.repeat(40), allowedOrigins: ['http://localhost'], purgeAfterDays: 7, webDir: null, ...over,
 });
 const start = async (over: Partial<ServerConfig> = {}) => (running = await startServer(cfg(over), { runnerPath, log: quiet }));
 afterEach(async () => {

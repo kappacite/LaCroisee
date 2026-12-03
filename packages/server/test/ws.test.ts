@@ -53,7 +53,7 @@ async function setup(opts: { authTimeoutMs?: number } = {}) {
   await reg.install(tttZip);
   await reg.install(secretZip);
   rooms = createRoomService({ store, registry: reg });
-  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: 'x'.repeat(32), allowedOrigins: [ORIGIN], purgeAfterDays: 7 };
+  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: 'x'.repeat(32), allowedOrigins: [ORIGIN], purgeAfterDays: 7, webDir: null };
   srv = createHttpServer({ config, registry: reg, rooms });
   wsh = attachWebSocket(srv, { rooms, config, log: (...a) => logs.push(a), ...opts });
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));

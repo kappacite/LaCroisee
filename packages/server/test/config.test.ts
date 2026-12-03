@@ -15,6 +15,7 @@ describe('loadConfig', () => {
       adminToken: TOKEN,
       allowedOrigins: ['http://localhost:5173', 'https://a.example'],
       purgeAfterDays: 7,
+      webDir: null, // packages/web/dist absent
     });
     expect(Object.isFrozen(c)).toBe(true);
   });

@@ -36,7 +36,7 @@ async function setup(install = true) {
   const store = createMemoryStore();
   reg = createRegistry({ dataDir: fs.mkdtempSync(path.join(root, 'd-')), store, runnerPath });
   if (install) await reg.install(tttZip);
-  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: TOKEN, allowedOrigins: ['http://localhost'], purgeAfterDays: 7 };
+  const config: ServerConfig = { port: 0, host: '127.0.0.1', dataDir: root, adminToken: TOKEN, allowedOrigins: ['http://localhost'], purgeAfterDays: 7, webDir: null };
   logs = [];
   srv = createHttpServer({ config, registry: reg, rooms: createRoomService({ store, registry: reg }), log: (...a) => logs.push(a) });
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
