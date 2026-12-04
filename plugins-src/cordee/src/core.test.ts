@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom, seedToRngState } from '@webgames/sdk';
+import { SCENARIOS } from './scenarios.ts';
 import { checkPlacement, constraintLabel, evaluate, fogged, hasMod, newRound, palierCount, place } from './core.ts';
 import type { Color, Constraint, Mod, Placed, Scenario } from './core.ts';
 
@@ -246,5 +247,51 @@ describe('manche', () => {
     expect(r.turn).toBeNull();
     expect(r.evaluation).not.toBeNull();
     expect(checkPlacement(r, s, '0', 0, 0, false)).toMatch(/terminée/);
+  });
+  const anyOk = (r: ReturnType<typeof newRound>, s: Scenario, p: string): boolean =>
+    r.board.some((_, q) => checkPlacement(r, s, p, 0, q, false) === null);
+  it('jamais de blocage : order 5 et countMax 1 sur le même palier', () => {
+    const cons: Constraint[][] = [[{ k: 'countMax', n: 1 }, { k: 'order', rank: 5 }], [], [], [], [], []];
+    const { s, r } = fresh(['0', '1']);
+    const s2 = { ...s, constraints: cons };
+    place(r, s2, '0', 0, 0, false); // rang 1 sur P1
+    for (let i = 0; i < 3; i++) place(r, s2, r.turn!, 0, 1 + i, false); // rangs 2..4
+    expect(r.placed).toBe(4);
+    expect(anyOk(r, s2, r.turn!)).toBe(true);
+  });
+  it('éboulement (5 paliers) et rocher + paliers vides', () => {
+    const e = fresh(['0', '1'], [{ k: 'eboulement' }]);
+    expect(e.r.board).toHaveLength(5);
+    for (let i = 0; i < 12; i++) {
+      expect(anyOk(e.r, e.s, e.r.turn ?? '0')).toBe(true);
+      const t = e.r.turn ?? '0';
+      const q = e.r.board.findIndex((_, k) => checkPlacement(e.r, e.s, t, 0, k, false) === null);
+      place(e.r, e.s, t, 0, q, false);
+    }
+    // rocher sur P1 : 5 paliers vides, 7 cartes restantes après 5 posées sur P1 => refus de P1 dès 6 vides impossibles
+    const { s, r } = fresh(['0', '1'], [{ k: 'rocher', palier: 0 }]);
+    for (let i = 0; i < 6; i++) place(r, s, r.turn ?? '0', 0, 0, false);
+    expect(checkPlacement(r, s, r.turn!, 0, 0, false)).toBeNull(); // 5 vides, 5 restantes après
+    place(r, s, r.turn!, 0, 0, false);
+    expect(checkPlacement(r, s, r.turn!, 0, 0, false)).toMatch(/vides/);
+  });
+  it('propriété : toujours au moins une pose acceptée, tous scénarios', () => {
+    const random = rnd();
+    for (const base of SCENARIOS) {
+      for (const n of [2, 3, 4]) {
+        const pl = ['0', '1', '2', '3'].slice(0, n);
+        for (let g = 0; g < 20; g++) {
+          const r = newRound(base, pl, 4, random);
+          while (r.placed < 12) {
+            const p = r.turn ?? random.pick(pl);
+            const ok: Array<[number, number]> = [];
+            r.hands[p]!.forEach((_, c) => r.board.forEach((__, q) => { if (checkPlacement(r, base, p, c, q, false) === null) ok.push([c, q]); }));
+            expect(ok.length, `${base.id} n=${n} rang ${r.placed + 1}`).toBeGreaterThan(0);
+            const [c, q] = random.pick(ok);
+            place(r, base, p, c, q, false);
+          }
+        }
+      }
+    }
   });
 });

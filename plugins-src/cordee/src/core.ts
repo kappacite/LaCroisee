@@ -156,13 +156,7 @@ export function nextTurn(players: PlayerId[], from: PlayerId, sc: Scenario): Pla
   return players[(i + (hasMod(sc, 'vent') ? -1 : 1) + n) % n] as PlayerId;
 }
 
-export function checkPlacement(r: Round, sc: Scenario, player: PlayerId, card: number, palier: number, faceUp: boolean): string | null {
-  if (r.placed >= 12) return 'La manche est terminée.';
-  if (r.turn !== null && r.turn !== player) return "Ce n'est pas votre tour.";
-  const hand = r.hands[player];
-  if (!hand || !Number.isInteger(card) || card < 0 || card >= hand.length) return 'Carte inconnue.';
-  if (!Number.isInteger(palier) || palier < 0 || palier >= r.board.length) return 'Palier inconnu.';
-  if (faceUp && r.hintsUsed >= r.budget) return "Plus d'indice disponible.";
+function publicRefusal(r: Round, sc: Scenario, player: PlayerId, palier: number): string | null {
   const dest = r.board[palier] as Placed[];
   const visible = (q: number): Constraint[] => (fogged(r, sc, q) ? [] : (sc.constraints[q] ?? []));
   for (const c of visible(palier)) {
@@ -182,6 +176,20 @@ export function checkPlacement(r: Round, sc: Scenario, player: PlayerId, card: n
   }
   const empty = r.board.filter((p, q) => (q === palier ? false : p.length === 0)).length;
   if (empty > 12 - r.placed - 1) return 'Trop de paliers resteraient vides pour les cartes restantes.';
+  return null;
+}
+
+export function checkPlacement(r: Round, sc: Scenario, player: PlayerId, card: number, palier: number, faceUp: boolean): string | null {
+  if (r.placed >= 12) return 'La manche est terminée.';
+  if (r.turn !== null && r.turn !== player) return "Ce n'est pas votre tour.";
+  const hand = Object.hasOwn(r.hands, player) ? r.hands[player] : undefined;
+  if (!hand || !Number.isInteger(card) || card < 0 || card >= hand.length) return 'Carte inconnue.';
+  if (!Number.isInteger(palier) || palier < 0 || palier >= r.board.length) return 'Palier inconnu.';
+  if (faceUp && r.hintsUsed >= r.budget) return "Plus d'indice disponible.";
+  const reason = publicRefusal(r, sc, player, palier);
+  if (reason === null) return null;
+  // Jamais de blocage : si aucun palier n'est accepté, la manche est perdue d'avance, on laisse poser.
+  for (let q = 0; q < r.board.length; q++) if (publicRefusal(r, sc, player, q) === null) return reason;
   return null;
 }
 
