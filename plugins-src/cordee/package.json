@@ -1,0 +1,13 @@
+{
+  "name": "@webgames-plugin/cordee",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@webgames/sdk": "workspace:*" },
+  "devDependencies": { "@types/node": "^26.6.11" },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "pack": "webgames pack ."
+  }
+}

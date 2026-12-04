@@ -319,6 +319,16 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
+  plugins-src/cordee:
+    dependencies:
+      '@webgames/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
   plugins-src/murmures:
     dependencies:
       '@webgames/sdk':

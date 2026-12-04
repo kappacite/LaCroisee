@@ -1,0 +1,12 @@
+{
+  "id": "cordee",
+  "name": "Cordée",
+  "version": "1.0.0",
+  "engineApi": "^1.0.0",
+  "players": { "min": 2, "max": 4 },
+  "durationMinutes": 20,
+  "description": "Jeu coopératif : posez vos cartes face cachée sur les paliers de la montagne, et découvrez à la révélation si la cordée a réussi.",
+  "tags": ["cooperatif", "cartes"],
+  "entry": { "rules": "server/rules.js", "ui": "client/index.html" },
+  "thumbnail": "thumbnail.svg"
+}
