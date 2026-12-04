@@ -57,7 +57,7 @@ export function constraintLabel(c: Constraint): string {
   }
 }
 
-function satisfied(c: Constraint, i: number, board: Placed[][], players: PlayerId[]): boolean {
+export function satisfied(c: Constraint, i: number, board: Placed[][], players: PlayerId[]): boolean {
   const p = board[i] ?? [];
   const vals = p.map((x) => x.card.v);
   switch (c.k) {
