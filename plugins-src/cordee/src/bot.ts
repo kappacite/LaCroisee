@@ -1,6 +1,6 @@
 import type { ActionIntent, PlayerId, Random } from '@webgames/sdk';
 import type { Bot } from '@webgames/sdk/simulate';
-import { checkPlacement, place } from './core.ts';
+import { checkPlacement, hasMod, place } from './core.ts';
 import type { Card, Placed, Round, Scenario } from './core.ts';
 import { scenarioById } from './scenarios.ts';
 import { solve } from './solver.ts';
@@ -12,8 +12,7 @@ const key = (c: Card): string => `${c.v}${c.c}`;
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
 /**
- * Bot équitable : ne lit que la vue. Monte Carlo sur les cartes non vues (les siennes posées face cachée
- * sont traitées comme inconnues : le bot ne retient rien), les mêmes `samples` mondes pour chaque coup.
+ * Bot équitable : ne lit que la vue. Monte Carlo sur les cartes non vues (ses cartes posées lui sont visibles dans la vue), les mêmes `samples` mondes pour chaque coup.
  * `score` = part des mondes où le solveur trouve encore une victoire après le coup.
  */
 export function fairMove(view: View, sc: Scenario, players: PlayerId[], me: PlayerId, random: Random, samples: number): FairMove {
@@ -53,8 +52,7 @@ export function fairMove(view: View, sc: Scenario, players: PlayerId[], me: Play
     worlds.push(w);
   }
 
-  let best = -1;
-  let top: Array<{ card: number; palier: number }> = [];
+  const tally: Array<{ card: number; palier: number; wins: number }> = [];
   for (const m of legal) {
     let wins = 0;
     for (const w of worlds) {
@@ -62,10 +60,24 @@ export function fairMove(view: View, sc: Scenario, players: PlayerId[], me: Play
       place(r, sc, me, m.card, m.palier, false);
       if (solve(r, sc) !== null) wins++;
     }
-    if (wins > best) { best = wins; top = [m]; } else if (wins === best) top.push(m);
+    tally.push({ ...m, wins });
   }
-  const pick = random.pick(top);
-  return { ...pick, score: samples > 0 ? best / samples : 0 };
+  const best = Math.max(...tally.map((t) => t.wins));
+  // Départage : quasi-égalités (à 1/samples près) tranchées par une heuristique de position, le hasard en dernier.
+  const n = board.length;
+  const empties = board.filter((p) => p.length === 0).length;
+  const mustFill = empties >= 12 - view.placed;
+  const desc = hasMod(sc, 'descente');
+  const cost = (t: { card: number; palier: number }): number => {
+    const c = view.hand[t.card] as Card;
+    const pos = (c.v - 1) * 2 + (c.c === 'blanc' ? 1 : 0); // rang de la carte parmi les 24
+    const target = Math.floor((pos / 24) * n);
+    return Math.abs(t.palier - (desc ? n - 1 - target : target)) + (mustFill && board[t.palier]!.length > 0 ? 100 : 0);
+  };
+  const near = tally.filter((t) => t.wins >= best - 1);
+  const lowest = Math.min(...near.map(cost));
+  const pick = random.pick(near.filter((t) => cost(t) === lowest));
+  return { card: pick.card, palier: pick.palier, score: samples > 0 ? pick.wins / samples : 0 };
 }
 
 const numeric = (a: string, b: string): number => Number(a) - Number(b);

@@ -48,7 +48,7 @@ export function roundView(s: State, player: PlayerId): View {
   let idx = 0;
   const board: PublicPlaced[][] = r.board.map((pal) =>
     pal.map((x) => {
-      const open = x.faceUp || x.player === null || idx < r.revealed;
+      const open = x.faceUp || x.player === null || x.player === player || idx < r.revealed; // le poseur se souvient de sa carte
       idx++;
       return { player: x.player, rank: x.rank, card: open ? x.card : null };
     }),

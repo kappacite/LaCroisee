@@ -28,20 +28,20 @@ describe('fairMove', () => {
     );
   });
 
-  it('le bot gagne 1-1 au moins une fois sur 10 donnes à 2 joueurs', () => {
+  it('le bot gagne 1-1 au moins 2 fois sur 20 donnes à 2 joueurs', () => {
     let wins = 0;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 20; i++) {
       const r = newRound(sc('1-1'), ['0', '1'], 4, rng(`w${i}`));
       const random = rng(`b${i}`);
       while (r.placed < 12) {
         const p = r.turn ?? '0';
-        const m = fairMove(roundView(stateOf(r), p), sc('1-1'), r.players, p, random, 16);
+        const m = fairMove(roundView(stateOf(r), p), sc('1-1'), r.players, p, random, 8);
         expect(checkPlacement(r, sc('1-1'), p, m.card, m.palier, false)).toBeNull();
         place(r, p, m);
       }
-      if (r.evaluation?.win) { wins++; break; }
+      if (r.evaluation?.win) { if (++wins >= 2) break; }
     }
-    expect(wins).toBeGreaterThanOrEqual(1);
+    expect(wins).toBeGreaterThanOrEqual(2);
   }, 60_000);
 });
 
