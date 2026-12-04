@@ -352,3 +352,38 @@ describe('rules', () => {
     for (const n of ['partir', 'designer', 'prendre', 'proposer', 'repondre', 'attribuer', 'jouer']) expect(names.has(n), n).toBe(true);
   }, 120_000);
 });
+
+describe('marche aléatoire', () => {
+  it('chaque étape (1–50) × 2–5 joueurs × 2 graines va jusqu’à la fin puis revient à la route', () => {
+    const def = rules as unknown as GameDefinition<State, unknown>;
+    const seen = new Set<string>();
+    for (let mission = 1; mission <= 50; mission++) for (const players of [2, 3, 4, 5]) for (const g of [0, 1]) {
+      const where = `étape ${mission}, ${players} j, graine ${g}`;
+      let match = deterministic(() => createMatch(def, { playerCount: players, seed: `walk-${mission}-${players}-${g}` }));
+      match.game.won = Array.from({ length: 49 }, (_, i) => i + 1);
+      let x = mission * 7919 + players * 104729 + g;
+      const rnd = (n: number): number => { x = (x * 1103515245 + 12345) % 2147483648; return x % n; };
+      const step = (p: string, a: ActionIntent): void => {
+        const res = deterministic(() => applyAction(def, match, p, a));
+        if (!res.ok) throw new Error(`${where} : ${JSON.stringify(a)} refusé (${res.error.message})`);
+        match = res.match;
+      };
+      step('0', { name: 'partir', payload: { mission } });
+      for (let n = 0; match.game.phase !== 'fin'; n++) {
+        expect(n, where).toBeLessThan(2000);
+        expect(match.active.length, `${where} : aucun actif en ${match.game.phase}`).toBeGreaterThan(0);
+        seen.add(match.game.phase);
+        let opts = match.active.flatMap((p) => def.legalActions!(match.game, p).map((a) => [p, a] as const));
+        expect(opts.length, `${where} : actif sans coup légal`).toBeGreaterThan(0);
+        const keep = opts.filter(([, a]) => a.name !== 'refuser');
+        if (keep.length) opts = keep;
+        const [p, a] = opts[rnd(opts.length)]!;
+        step(p, a);
+      }
+      expect(match.game.round!.outcome!.status, where).not.toBe('continue');
+      step(match.active[0]!, { name: 'continuer', payload: {} });
+      expect(match.game.phase, where).toBe('route');
+    }
+    for (const ph of ['designation', 'repartition', 'plis']) expect(seen.has(ph), ph).toBe(true);
+  }, 120_000);
+});
