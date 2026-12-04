@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { evaluate, hasMod, palierCount, constraintLabel } from './core.ts';
+import { createRandom, seedToRngState } from '@webgames/sdk';
+import { checkPlacement, constraintLabel, evaluate, fogged, hasMod, newRound, palierCount, place } from './core.ts';
 import type { Color, Constraint, Mod, Placed, Scenario } from './core.ts';
 
 const P = ['0', '1', '2'];
@@ -147,5 +148,103 @@ describe('libellés', () => {
     expect(constraintLabel({ k: 'sum', min: 20, max: 30 })).toBe('somme entre 20 et 30');
     expect(constraintLabel({ k: 'order', rank: 1 })).toBe('contient la 1re carte posée');
     expect(constraintLabel({ k: 'sameCount', palier: 0 })).toBe('autant de cartes que P1');
+  });
+});
+
+describe('manche', () => {
+  const rnd = () => createRandom(seedToRngState('x')).random;
+  const fresh = (players: string[], mods: Mod[] = [], cons: Constraint[][] = [], budget = 4) => {
+    const s = sc(cons, mods);
+    return { s, r: newRound(s, players, budget, rnd()) };
+  };
+  it.each([[2, 6], [3, 4], [4, 3]])('donne 12 cartes réparties, 24 uniques (%i joueurs)', (n, each) => {
+    const pl = ['0', '1', '2', '3'].slice(0, n);
+    const { r } = fresh(pl, [{ k: 'rocher', palier: 2 }]);
+    for (const p of pl) expect(r.hands[p]).toHaveLength(each);
+    const h = r.hands['0']!;
+    expect(h).toEqual([...h].sort((a, b) => a.v - b.v || (a.c === 'noir' ? -1 : 1)));
+    const all = [...pl.flatMap((p) => r.hands[p]!), ...r.board.flat().map((x) => x.card)];
+    expect(new Set(all.map((c) => `${c.v}${c.c}`)).size).toBe(13);
+    expect(JSON.parse(JSON.stringify(r))).toEqual(r);
+  });
+  it('rocher : carte hors main face visible, rank 0', () => {
+    const { r } = fresh(['0', '1'], [{ k: 'rocher', palier: 2 }]);
+    expect(r.board[2]).toEqual([{ card: expect.any(Object), player: null, rank: 0, faceUp: true }]);
+    expect(r.placed).toBe(0);
+  });
+  it('premier joueur libre puis horaire', () => {
+    const { s, r } = fresh(['0', '1', '2']);
+    expect(checkPlacement(r, s, '2', 0, 0, false)).toBeNull();
+    place(r, s, '2', 0, 0, false);
+    expect(r.turn).toBe('0');
+    expect(r.hands['2']).toHaveLength(3);
+  });
+  it('vent : antihoraire dès la première pose', () => {
+    const { s, r } = fresh(['0', '1', '2'], [{ k: 'vent' }]);
+    place(r, s, '0', 0, 0, false);
+    expect(r.turn).toBe('2');
+    const t = fresh(['0', '1', '2'], [{ k: 'vent' }]);
+    place(t.r, t.s, '2', 0, 0, false);
+    expect(t.r.turn).toBe('1');
+  });
+  it('refuse hors tour, carte ou palier inconnus', () => {
+    const { s, r } = fresh(['0', '1']);
+    place(r, s, '0', 0, 0, false);
+    expect(checkPlacement(r, s, '0', 0, 0, false)).toMatch(/tour/);
+    expect(checkPlacement(r, s, '1', 9, 0, false)).toMatch(/Carte/);
+    expect(checkPlacement(r, s, '1', 0, 6, false)).toMatch(/Palier/);
+  });
+  it('refus : countMax dépassé, count dépassé', () => {
+    const { s, r } = fresh(['0', '1'], [], [[{ k: 'countMax', n: 1 }], [{ k: 'count', n: 1 }], [], [], [], []]);
+    place(r, s, '0', 0, 0, false);
+    expect(checkPlacement(r, s, '1', 0, 0, false)).toMatch(/au plus 1 carte/);
+    place(r, s, '1', 0, 1, false);
+    expect(checkPlacement(r, s, '0', 0, 1, false)).toMatch(/exactement 1 carte/);
+  });
+  it('refus : trop de paliers vides', () => {
+    const { s, r } = fresh(['0', '1']);
+    for (let i = 0; i < 6; i++) place(r, s, r.turn ?? '0', 0, 0, false);
+    // 6 posées, 6 restantes, 5 paliers vides : poser sur P1 laisse 5 vides <= 5 ok
+    expect(checkPlacement(r, s, r.turn!, 0, 0, false)).toBeNull();
+    place(r, s, r.turn!, 0, 0, false); // 7 posées, 5 restantes, 5 vides
+    expect(checkPlacement(r, s, r.turn!, 0, 0, false)).toMatch(/vides/);
+    expect(checkPlacement(r, s, r.turn!, 0, 1, false)).toBeNull();
+  });
+  it('refus : order k doit aller sur son palier', () => {
+    const { s, r } = fresh(['0', '1'], [], [[], [], [{ k: 'order', rank: 2 }], [], [], []]);
+    place(r, s, '0', 0, 0, false);
+    expect(checkPlacement(r, s, '1', 0, 0, false)).toMatch(/P3/);
+    expect(checkPlacement(r, s, '1', 0, 2, false)).toBeNull();
+  });
+  it('refus : onePlayer pris par un autre', () => {
+    const { s, r } = fresh(['0', '1'], [], [[{ k: 'onePlayer' }], [], [], [], [], []]);
+    place(r, s, '0', 0, 0, false);
+    expect(checkPlacement(r, s, '1', 0, 0, false)).toMatch(/même joueur/);
+    expect(checkPlacement(r, s, '1', 0, 1, false)).toBeNull();
+  });
+  it('refus : indice sans budget (silence = 0)', () => {
+    const { s, r } = fresh(['0', '1'], [{ k: 'silence' }], [], 0);
+    expect(checkPlacement(r, s, '0', 0, 0, true)).toMatch(/indice/);
+    const t = fresh(['0', '1'], [], [], 1);
+    place(t.r, t.s, '0', 0, 0, true);
+    expect(t.r.hintsUsed).toBe(1);
+    expect(checkPlacement(t.r, t.s, '1', 0, 1, true)).toMatch(/indice/);
+  });
+  it('brouillard : aucun refus ni fuite par une contrainte cachée', () => {
+    const cons: Constraint[][] = [[{ k: 'countMax', n: 1 }, { k: 'order', rank: 2 }, { k: 'onePlayer' }], [], [], [], [], []];
+    const { s, r } = fresh(['0', '1'], [{ k: 'brouillard', palier: 0 }], cons);
+    place(r, s, '0', 0, 0, false);
+    expect(checkPlacement(r, s, '1', 0, 0, false)).toBeNull(); // countMax/onePlayer ignorés
+    expect(checkPlacement(r, s, '1', 0, 1, false)).toBeNull(); // order 2 caché : pas de refus
+    for (let i = 0; i < 5; i++) place(r, s, r.turn!, 0, 0, false);
+    expect(fogged(r, s, 0)).toBe(false);
+    expect(checkPlacement(r, s, r.turn!, 0, 0, false)).toMatch(/au plus 1 carte/);
+  });
+  it('12e pose : evaluation remplie, turn null', () => {
+    const { s, r } = fresh(['0', '1']);
+    for (let i = 0; i < 12; i++) place(r, s, r.turn ?? '0', 0, Math.min(5, Math.floor(i / 2)), false);
+    expect(r.turn).toBeNull();
+    expect(r.evaluation).not.toBeNull();
+    expect(checkPlacement(r, s, '0', 0, 0, false)).toMatch(/terminée/);
   });
 });

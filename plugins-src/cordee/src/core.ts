@@ -1,4 +1,4 @@
-import type { PlayerId } from '@webgames/sdk';
+import type { PlayerId, Random } from '@webgames/sdk';
 
 export type Color = 'noir' | 'blanc';
 export interface Card { v: number; c: Color }
@@ -116,4 +116,82 @@ export function evaluate(board: Placed[][], sc: Scenario, players: PlayerId[]): 
     }
   }
   return { win: failures.length === 0, failures };
+}
+
+export interface Round {
+  scenario: string; players: PlayerId[];
+  hands: Record<PlayerId, Card[]>; // triées (v puis noir avant blanc)
+  board: Placed[][]; placed: number; // cartes de joueurs posées (0..12)
+  turn: PlayerId | null; // null = premier joueur libre
+  hintsUsed: number; budget: number;
+  shown: Record<PlayerId, Card | null>; // bivouac
+  revealed: number; // cartes retournées pendant la révélation
+  evaluation: Evaluation | null; // calculée à la 12e pose
+}
+
+const byCard = (a: Card, b: Card): number => a.v - b.v || (a.c === b.c ? 0 : a.c === 'noir' ? -1 : 1);
+
+export function newRound(sc: Scenario, players: PlayerId[], budget: number, random: Random): Round {
+  const deck: Card[] = [];
+  for (let v = 1; v <= 12; v++) deck.push({ v, c: 'noir' }, { v, c: 'blanc' });
+  const mixed = random.shuffle(deck);
+  const hands: Record<PlayerId, Card[]> = {};
+  const shown: Record<PlayerId, Card | null> = {};
+  for (const p of players) { hands[p] = []; shown[p] = null; }
+  for (let i = 0; i < 12; i++) hands[players[i % players.length] as PlayerId]!.push(mixed[i] as Card);
+  for (const p of players) hands[p]!.sort(byCard);
+  const board: Placed[][] = Array.from({ length: palierCount(sc) }, () => []);
+  const rock = sc.mods.find((m) => m.k === 'rocher');
+  if (rock && rock.k === 'rocher') board[rock.palier]!.push({ card: mixed[12] as Card, player: null, rank: 0, faceUp: true });
+  return { scenario: sc.id, players: [...players], hands, board, placed: 0, turn: null, hintsUsed: 0, budget, shown, revealed: 0, evaluation: null };
+}
+
+export function fogged(r: Round, sc: Scenario, palier: number): boolean {
+  return r.placed < 6 && sc.mods.some((m) => m.k === 'brouillard' && m.palier === palier);
+}
+
+export function nextTurn(players: PlayerId[], from: PlayerId, sc: Scenario): PlayerId {
+  const n = players.length;
+  const i = players.indexOf(from);
+  return players[(i + (hasMod(sc, 'vent') ? -1 : 1) + n) % n] as PlayerId;
+}
+
+export function checkPlacement(r: Round, sc: Scenario, player: PlayerId, card: number, palier: number, faceUp: boolean): string | null {
+  if (r.placed >= 12) return 'La manche est terminée.';
+  if (r.turn !== null && r.turn !== player) return "Ce n'est pas votre tour.";
+  const hand = r.hands[player];
+  if (!hand || !Number.isInteger(card) || card < 0 || card >= hand.length) return 'Carte inconnue.';
+  if (!Number.isInteger(palier) || palier < 0 || palier >= r.board.length) return 'Palier inconnu.';
+  if (faceUp && r.hintsUsed >= r.budget) return "Plus d'indice disponible.";
+  const dest = r.board[palier] as Placed[];
+  const visible = (q: number): Constraint[] => (fogged(r, sc, q) ? [] : (sc.constraints[q] ?? []));
+  for (const c of visible(palier)) {
+    if ((c.k === 'count' || c.k === 'countMax') && dest.length + 1 > c.n) {
+      return `P${palier + 1} : ${c.k === 'count' ? `exactement ${c.n} carte${c.n > 1 ? 's' : ''}` : constraintLabel(c)}, déjà atteint.`;
+    }
+    if (c.k === 'onePlayer' && dest.some((x) => x.player !== null && x.player !== player)) {
+      return `P${palier + 1} : ${constraintLabel(c)}, une autre personne y a déjà posé.`;
+    }
+  }
+  const rank = r.placed + 1;
+  for (let q = 0; q < r.board.length; q++) {
+    if (q === palier) continue;
+    for (const c of visible(q)) {
+      if (c.k === 'order' && c.rank === rank) return `P${q + 1} : ${constraintLabel(c)}, cette carte doit y aller.`;
+    }
+  }
+  const empty = r.board.filter((p, q) => (q === palier ? false : p.length === 0)).length;
+  if (empty > 12 - r.placed - 1) return 'Trop de paliers resteraient vides pour les cartes restantes.';
+  return null;
+}
+
+export function place(r: Round, sc: Scenario, player: PlayerId, card: number, palier: number, faceUp: boolean): void {
+  const [c] = (r.hands[player] as Card[]).splice(card, 1);
+  r.placed++;
+  (r.board[palier] as Placed[]).push({ card: c as Card, player, rank: r.placed, faceUp });
+  if (faceUp) r.hintsUsed++;
+  if (r.placed >= 12) {
+    r.turn = null;
+    r.evaluation = evaluate(r.board, sc, r.players);
+  } else r.turn = nextTurn(r.players, player, sc);
 }
