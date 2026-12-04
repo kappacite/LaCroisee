@@ -2,7 +2,7 @@
 import type { Constraint } from '../src/core.ts';
 import { constraintLabel } from '../src/core.ts';
 import type { PublicPlaced } from '../src/rules.ts';
-import { SVGNS, constraintArt, constraintIcon, el, fogIcon, miniCard, svg, type Seat } from './art.ts';
+import { MC_W, SVGNS, constraintArt, constraintIcon, el, fogIcon, miniCard, svg, tilt, type Seat } from './art.ts';
 import { DEFS, TERRAIN, TOP } from './relief.ts';
 
 export const PALIER_NAMES = (n: number): string[] =>
@@ -63,6 +63,18 @@ export function boardEl(o: BoardOpts): HTMLElement {
     sectors += `<path d="${sectorPath(i, n)}" fill="${c}" fill-opacity="${a}"/>`;
   }
   sectors += '</g>';
+  // Frontières : une tranchée sombre entre deux paliers ; la jointure P6 | P1 est la corde rouge.
+  let seps = '';
+  for (let k = 1; k < n; k++) {
+    const [x1, y1] = at(R_IN - 4, 90 + k * span(n));
+    const [x2, y2] = at(R_OUT + 4, 90 + k * span(n));
+    seps += `M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`;
+  }
+  const [sx1, sy1] = at(R_IN - 4, 90);
+  const [sx2, sy2] = at(R_OUT + 6, 90);
+  const seam = `M${f(sx1)} ${f(sy1)}L${f(sx2)} ${f(sy2)}`;
+  sectors += `<g aria-hidden="true" stroke-linecap="round"><path d="${seps}" stroke="#0A0E13" stroke-opacity=".82" stroke-width="6"/><path d="${seps}" stroke="#F3EFE6" stroke-opacity=".28" stroke-width="1"/>`
+    + `<path d="${seam}" stroke="#0A0E13" stroke-opacity=".85" stroke-width="10"/><path d="${seam}" stroke="#D0613F" stroke-width="3.5"/><path d="${seam}" stroke="#F2B4A0" stroke-opacity=".7" stroke-width="1" stroke-dasharray="3 5"/></g>`;
   let fog = '';
   o.constraints.forEach((c, i) => {
     if (c !== null) return;
@@ -137,9 +149,14 @@ export function boardEl(o: BoardOpts): HTMLElement {
     root.append(chip);
   }
 
+  const pill = el('div', 'cd-seam');
+  pill.title = `P1 est le premier palier, P${n} le dernier : la cordée monte dans le sens horaire`;
+  pill.append('◂ Départ ', el('i'), ' Arrivée ▸');
+  root.append(pill);
+
   if (o.mode === 'vide') return root;
 
-  // Cartes posées et sommes.
+  // Cartes posées (en éventail si le palier en a plusieurs) et somme dessous.
   o.board.forEach((pal, i) => {
     const m = midAngle(i, n);
     const [x, y] = pos(188, m);
@@ -147,30 +164,33 @@ export function boardEl(o: BoardOpts): HTMLElement {
     g.dataset.palier = String(i);
     g.style.left = `${x.toFixed(0)}px`;
     g.style.top = `${y.toFixed(0)}px`;
+    const row = el('div', 'cd-pt-cartes');
+    const k = pal.length + (o.slot && o.target === i ? 1 : 0);
+    if (k > 1) row.style.setProperty('--chev', `${(Math.min(MC_W + 6, (130 - MC_W) / (k - 1)) - MC_W).toFixed(0)}px`);
     for (const c of pal) {
-      if (o.air && cardKey(i, c) === o.air) { g.append(el('div', 'cd-mc cd-mc--air')); continue; }
+      if (o.air && cardKey(i, c) === o.air) { row.append(el('div', 'cd-mc cd-mc--air')); continue; }
       const seat = c.player === null ? null : o.seatOf(c.player);
       const who = c.player === null ? 'rocher' : o.nameOf(c.player);
       const label = c.card === null ? `Carte face cachée #${c.rank}, posée par ${who}` : `${c.card.v} ${c.card.c === 'noir' ? 'noire' : 'blanche'}${c.player === null ? ', rocher' : `, #${c.rank}, posée par ${who}`}${c.faceUp && c.player !== null ? ', indice' : ''}`;
-      const mc = miniCard(c.card, c.rank, seat, { hint: c.faceUp && c.player !== null, label });
+      const mc = miniCard(c.card, seat, { hint: c.faceUp && c.player !== null, label });
       mc.dataset.key = cardKey(i, c);
       mc.title = label;
+      mc.style.rotate = `${tilt(c.rank)}deg`;
       if (c.player === null) mc.classList.add('cd-mc--rocher');
-      g.append(mc);
+      row.append(mc);
     }
-    if (o.slot && o.target === i) g.append(el('div', 'cd-mc cd-mc--slot', '+'));
-    root.append(g);
+    if (o.slot && o.target === i) row.append(el('div', 'cd-mc cd-mc--slot', '+'));
+    g.append(row);
     if (o.mode === 'revelation' && pal.length) {
       const known = pal.filter((c) => c.card !== null && !(o.air && cardKey(i, c) === o.air));
-      if (known.length === 0) return;
-      const s = known.reduce((t, c) => t + (c.card?.v ?? 0), 0);
-      const [sx, sy] = pos(128, m);
-      const som = el('div', `cd-som${known.length < pal.length ? ' is-partial' : ''}`, known.length < pal.length ? `Σ ${s} + ?` : `Σ ${s}`);
-      som.dataset.sum = String(i);
-      som.style.left = `${sx.toFixed(0)}px`;
-      som.style.top = `${sy.toFixed(0)}px`;
-      root.append(som);
+      if (known.length) {
+        const sum = known.reduce((t, c) => t + (c.card?.v ?? 0), 0);
+        const som = el('div', `cd-som${known.length < pal.length ? ' is-partial' : ''}`, known.length < pal.length ? `Σ ${sum} + ?` : `Σ ${sum}`);
+        som.dataset.sum = String(i);
+        g.append(som);
+      }
     }
+    root.append(g);
   });
   return root;
 }

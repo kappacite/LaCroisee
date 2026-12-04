@@ -6,7 +6,7 @@ import { connect, type GameClient } from '@webgames/sdk/client';
 import type { PublicPlaced, View } from '../src/rules.ts';
 import { constraintLabel, hasMod, satisfied, type Card, type Constraint, type Placed, type Scenario } from '../src/core.ts';
 import { MOUNTAINS, SCENARIOS, modLabel, scenarioById } from '../src/scenarios.ts';
-import { MOD_NAME, MOD_SHORT, SEATS, bigCard, cardName, cardShort, constraintArt, constraintIcon, el, flipCard, modIcon, sharedDefs, svg, type Seat } from './art.ts';
+import { MC_W, MOD_NAME, MOD_SHORT, SEATS, bigCard, cardName, cardShort, constraintArt, constraintIcon, el, flipCard, modIcon, sharedDefs, svg, tilt, type Seat } from './art.ts';
 import { PALIER_NAMES, boardEl, cardKey } from './board.ts';
 
 type PV = Parameters<Parameters<GameClient<View>['onView']>[0]>[0];
@@ -95,6 +95,12 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
   let errTimer: ReturnType<typeof setTimeout> | undefined;
   let round = ''; // scénario de la manche affichée
   let seenCards = new Set<string>();
+  // Carte qui vient d'être posée : elle apparaît en grand au centre puis vole jusqu'à son palier.
+  type Vol = { key: string; x: PublicPlaced; p: number; n: number; note: string };
+  let volPrevu: Vol | null = null;
+  const volants = new Set<string>();
+  let nouvelles: string[] = [];
+  const volLayer = el('div', 'cd-vol-layer');
   let prevRevealed = -1;
   let flip: { key: string; card: Card; rank: number; p: number; until: number } | null = null;
   let flipTimer: ReturnType<typeof setTimeout> | undefined;
@@ -456,10 +462,6 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       target, slot: can && selected !== null && target !== null,
       onPick: can ? (p) => { target = p; rerender(); } : null,
     });
-    for (const mc of b.querySelectorAll<HTMLElement>('[data-key]')) {
-      const k = mc.dataset.key as string;
-      if (!seenCards.has(k)) { mc.classList.add('cd-pose-in'); seenCards.add(k); }
-    }
     plateau.append(b);
 
     // Ton coup.
@@ -802,6 +804,55 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
   }
 
   // --- rendu -----------------------------------------------------------------------------------
+  function lancerVol(vol: Vol, v: View): void {
+    const fin = (): void => {
+      volants.delete(vol.key);
+      const now = stage.querySelector<HTMLElement>(`[data-key="${vol.key}"]`);
+      now?.classList.remove('is-volant');
+      now?.classList.add('cd-atterrit');
+    };
+    const cible = stage.querySelector<HTMLElement>(`[data-key="${vol.key}"]`);
+    const sr = stage.getBoundingClientRect();
+    const s = sr.width / W;
+    if (!cible || !s) { fin(); return; }
+    const tr = cible.getBoundingClientRect();
+    const dx = (tr.left + tr.width / 2 - sr.left) / s - W / 2;
+    const dy = (tr.top + tr.height / 2 - sr.top) / s - H / 2;
+    const BIG = 160;
+    const voile = el('div', 'cd-vol-voile');
+    const carte = el('div', 'cd-vol');
+    carte.append(bigCard(vol.x.card, BIG));
+    const cap = el('div', 'cd-vol-cap');
+    const nom = PALIER_NAMES(vol.n)[vol.p] ?? '';
+    cap.append(el('div', 'cd-kicker', `P${vol.p + 1} · ${nom.toUpperCase()}`));
+    const ligne = el('div', 'cd-vol-qui');
+    const pl = vol.x.player;
+    if (pl !== null && pl === last?.me) ligne.append('Tu poses une carte');
+    else {
+      const seat = pl === null ? null : seatOf(v)(pl);
+      const who = el('span', '', `${seat ? `${seat.shape} ` : ''}${pl === null ? 'Rocher' : client.nameOf(pl)}`);
+      if (seat) who.style.color = seat.color;
+      ligne.append(who, ' pose une carte');
+    }
+    cap.append(ligne, el('div', 'cd-vol-note', vol.note));
+    volLayer.append(voile, carte, cap);
+    const T = 3200;
+    const fly = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${(MC_W / BIG).toFixed(3)}) rotate(${tilt(vol.x.rank)}deg)`;
+    const bump = `translate(${dx.toFixed(1)}px, ${(dy - 7).toFixed(1)}px) scale(${((MC_W + 3) / BIG).toFixed(3)}) rotate(${tilt(vol.x.rank)}deg)`;
+    voile.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.6 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }], { duration: T, fill: 'forwards' });
+    cap.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none', offset: 0.14 }, { opacity: 1, offset: 0.55 }, { opacity: 0, offset: 0.66 }, { opacity: 0 }], { duration: T, fill: 'forwards' });
+    const a = carte.animate([
+      { transform: 'scale(.6)', opacity: 0 },
+      { transform: 'scale(1.05)', opacity: 1, offset: 0.1 },
+      { transform: 'scale(1)', offset: 0.15 },
+      { transform: 'scale(1)', offset: 0.6, easing: 'cubic-bezier(.55,0,.25,1)' },
+      { transform: fly, offset: 0.92 },
+      { transform: bump, offset: 0.96 },
+      { transform: fly, opacity: 1 },
+    ], { duration: T, fill: 'forwards' });
+    a.onfinish = (): void => { voile.remove(); carte.remove(); cap.remove(); fin(); };
+  }
+
   function render(pv: PV): void {
     const v = pv.view;
     const me = pv.me;
@@ -813,6 +864,18 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     if (key !== round || v.phase === 'choix') {
       round = v.phase === 'choix' ? '' : key;
       seenCards = new Set(v.board.flatMap((pal, p) => pal.map((x) => cardKey(p, x))));
+    }
+    nouvelles = [];
+    if (v.phase === 'pose' || v.phase === 'revelation') {
+      const fresh = v.board.flatMap((pal, p) => pal.map((x) => ({ x, p, key: cardKey(p, x) }))).filter((c) => !seenCards.has(c.key));
+      for (const c of fresh) seenCards.add(c.key);
+      const canFly = !reduced() && typeof Element.prototype.animate === 'function';
+      const f0 = fresh[0];
+      if (fresh.length === 1 && f0 && canFly) {
+        const total = v.placed + Object.values(v.handCounts).reduce((t, k) => t + k, 0);
+        volPrevu = { key: f0.key, x: f0.x, p: f0.p, n: v.board.length, note: `${f0.x.faceUp ? 'face visible' : 'face cachée'} · ${v.placed === 1 ? '1re' : `${v.placed}e`} carte sur ${total}` };
+        volants.add(f0.key);
+      } else nouvelles = fresh.map((c) => c.key);
     }
     const sc = v.scenario ? scenarioById(v.scenario) : undefined;
     // Nouvelle carte retournée : on joue le retournement (suspens puis rotation), puis on passe à la suivante.
@@ -839,7 +902,14 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     else if (v.evaluation && !review && !(flip && flip.until > Date.now())) page = v.evaluation.win ? renderVictoire(v, me, sc) : renderDefaite(v, me, sc);
     else page = renderRevelation(v, me, sc, order(v), review);
     root.dataset.screen = page.className.replace('cd-screen ', '');
-    stage.replaceChildren(page);
+    for (const k of volants) page.querySelector(`[data-key="${k}"]`)?.classList.add('is-volant');
+    for (const k of nouvelles) page.querySelector(`[data-key="${k}"]`)?.classList.add('cd-pose-in');
+    // La couche du vol reste en place d'un rendu à l'autre : l'animation n'est jamais coupée.
+    const cur = stage.firstElementChild;
+    if (cur && cur !== volLayer) cur.replaceWith(page);
+    else stage.prepend(page);
+    if (!volLayer.isConnected) stage.append(volLayer);
+    if (volPrevu) { const vp = volPrevu; volPrevu = null; lancerVol(vp, v); }
     if (fk) stage.querySelector<HTMLElement>(`[data-focus="${fk}"]`)?.focus(); // le focus survit au rendu
   }
 

@@ -91,15 +91,9 @@ function faceNodes(c: Card, w: number): HTMLElement[] {
   return [cadre, corner(`left:${pad}px;top:${pad}px`), corner(`right:${pad}px;bottom:${pad}px;transform:rotate(180deg)`), mid];
 }
 
-function backNodes(w: number, rank: number): Array<HTMLElement | SVGSVGElement> {
-  const s = svg('0 0 100 140', DOS, { width: '100%', height: '100%', class: 'cd-dos-art', preserveAspectRatio: 'none' });
-  const out: Array<HTMLElement | SVGSVGElement> = [s];
-  if (rank > 0) {
-    const r = el('div', 'cd-rang', `#${rank}`);
-    r.style.fontSize = `${Math.round(w * 0.24)}px`;
-    out.push(r);
-  }
-  return out;
+/** Dos sans numéro : le rang de pose reste dans les libellés (infobulle, lecteur d'écran). */
+function backNodes(): Array<HTMLElement | SVGSVGElement> {
+  return [svg('0 0 100 140', DOS, { width: '100%', height: '100%', class: 'cd-dos-art', preserveAspectRatio: 'none' })];
 }
 
 /** Carte du composant « Carte » : `null` = dos. */
@@ -111,7 +105,7 @@ export function bigCard(c: Card | null, w: number, opts: { rank?: number; sel?: 
   if (opts.sel) d.classList.add('is-sel');
   d.setAttribute('role', 'img');
   d.setAttribute('aria-label', c === null ? (opts.rank ? `Carte face cachée, posée en ${opts.rank}` : 'Dos de carte') : `Carte ${c.v} ${c.c === 'noir' ? 'noire' : 'blanche'}`);
-  d.append(...(c === null ? backNodes(w, opts.rank ?? 0) : faceNodes(c, w)), el('div', 'cd-reflet'));
+  d.append(...(c === null ? backNodes() : faceNodes(c, w)), el('div', 'cd-reflet'));
   return d;
 }
 
@@ -129,16 +123,27 @@ export function flipCard(c: Card, w: number, rank: number): HTMLElement {
   return box;
 }
 
-// --- petite carte du plateau (30×42) ----------------------------------------------------------
-export function miniCard(c: Card | null, rank: number, seat: Seat | null, opts: { hint?: boolean; label?: string } = {}): HTMLElement {
-  const d = el('div', `cd-mc ${c === null ? 'cd-mc--dos' : c.c === 'noir' ? 'cd-mc--noir' : 'cd-mc--blanc'}`, c === null ? `#${rank}` : String(c.v));
+// --- carte posée sur le plateau (50×70, dessin du composant Carte) -----------------------------
+export const MC_W = 50;
+/** Légère inclinaison, stable pour une carte donnée : la carte a l'air posée à la main. */
+export const tilt = (rank: number): number => ((rank * 7) % 9) - 4;
+export function miniCard(c: Card | null, seat: Seat | null, opts: { hint?: boolean; label?: string } = {}): HTMLElement {
+  const d = el('div', 'cd-mc');
+  const face = bigCard(c, MC_W);
+  face.removeAttribute('role');
+  face.removeAttribute('aria-label');
+  face.setAttribute('aria-hidden', 'true');
+  d.append(face);
+  if (opts.hint) d.append(el('span', 'cd-mc-indice'));
   if (seat) {
     const pj = el('span', 'cd-pj', seat.shape);
     pj.style.color = seat.color;
     d.append(pj);
   }
-  if (opts.hint) d.append(el('span', 'cd-mc-indice'));
-  if (opts.label) d.setAttribute('aria-label', opts.label);
+  if (opts.label) {
+    d.setAttribute('role', 'img');
+    d.setAttribute('aria-label', opts.label);
+  }
   return d;
 }
 

@@ -121,7 +121,7 @@ body { margin: 0; background: #0A0E13; overflow: clip; }
 .cd-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .cd-gros { font-family: 'Bodoni Moda', serif; font-weight: 500; line-height: 1; }
 .cd-mot { font-family: Marcellus, serif; letter-spacing: .2em; }
-.cd-rang { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -30%); font-family: 'Bodoni Moda', serif; font-weight: 600; color: #F3EFE6; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+
 .cd-reflet { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent calc(var(--gx, 50%) - 20%), rgba(255,255,255,.16) calc(var(--gx, 50%) - 4%), rgba(255,240,200,.08) calc(var(--gx, 50%) + 2%), transparent calc(var(--gx, 50%) + 14%)); }
 .cd-carte--dos .cd-vernis { animation: cd-scintille 4s ease-in-out infinite; }
 
@@ -137,15 +137,18 @@ body { margin: 0; background: #0A0E13; overflow: clip; }
 .cd-hcard .cd-reflet { --gx: inherit; }
 
 /* petite carte du plateau */
-.cd-mc { width: 30px; height: 42px; border-radius: 4px; position: relative; display: flex; align-items: center; justify-content: center; font-family: 'Bodoni Moda', serif; font-weight: 600; font-size: 13px; box-shadow: 0 3px 6px rgba(0,0,0,.55); flex-shrink: 0; box-sizing: border-box; }
-.cd-mc--dos { background: linear-gradient(160deg, #26384E, #141E2B); color: #F3EFE6; box-shadow: inset 0 0 0 1px #C9953E, inset 0 0 0 3px #182434, inset 0 0 0 3.6px rgba(201,149,62,.6), 0 3px 6px rgba(0,0,0,.55); font-size: 12px; }
-.cd-mc--noir { background: linear-gradient(160deg, #2A2D33, #121417); color: #E9C877; box-shadow: inset 0 0 0 1px #D9A84E, 0 3px 6px rgba(0,0,0,.55); }
-.cd-mc--blanc { background: linear-gradient(160deg, #FBF7EE, #E8DFCB); color: #1A1D22; box-shadow: inset 0 0 0 1px #A97A2C, 0 3px 6px rgba(0,0,0,.55); }
+.cd-mc { width: 50px; height: 70px; border-radius: 4px; position: relative; flex-shrink: 0; box-sizing: border-box; box-shadow: 0 5px 12px rgba(0,0,0,.6); }
+.cd-mc > .cd-carte { border-radius: 4px; }
+
+
 .cd-mc--rocher { outline: 1.5px solid #8E8A82; outline-offset: 1px; }
-.cd-mc--slot { border: 1.5px dashed #F0CC82; color: #F0CC82; font: 700 16px Manrope, sans-serif; background: rgba(240,204,130,.12); box-shadow: none; animation: cd-respire 1.6s ease-in-out infinite; }
+.cd-mc--slot { display: flex; align-items: center; justify-content: center; border: 1.5px dashed #F0CC82; color: #F0CC82; font: 700 20px Manrope, sans-serif; background: rgba(240,204,130,.12); box-shadow: none; animation: cd-respire 1.6s ease-in-out infinite; }
 .cd-mc--air { border: 1.5px solid #F0CC82; box-shadow: 0 0 16px 4px rgba(240,204,130,.6); background: rgba(240,204,130,.15); }
-.cd-pj { position: absolute; top: -6px; right: -6px; width: 15px; height: 15px; border-radius: 50%; background: #10161D; font: 700 9px/15px Manrope, sans-serif; text-align: center; }
-.cd-mc-indice { position: absolute; top: -5px; left: -5px; width: 9px; height: 9px; transform: rotate(45deg); background: linear-gradient(135deg, #FFF1C9, #D9A84E); box-shadow: 0 0 6px rgba(240,204,130,.7); }
+.cd-pj { position: absolute; top: -8px; right: -8px; z-index: 1; width: 19px; height: 19px; border-radius: 50%; background: #10161D; box-shadow: 0 0 0 1px rgba(243,239,230,.18); font: 700 10px/19px Manrope, sans-serif; text-align: center; }
+.cd-mc-indice { position: absolute; top: -6px; left: -6px; z-index: 1; width: 11px; height: 11px; transform: rotate(45deg); background: linear-gradient(135deg, #FFF1C9, #D9A84E); box-shadow: 0 0 6px rgba(240,204,130,.7); }
+.cd-mc.is-volant { visibility: hidden; }
+.cd-mc.cd-atterrit { animation: cd-atterrit .7s ease-out; }
+@keyframes cd-atterrit { from { box-shadow: 0 0 0 2px #F0CC82, 0 0 22px 8px rgba(240,204,130,.7); } to { box-shadow: 0 5px 12px rgba(0,0,0,.6); } }
 .cd-pose-in { animation: cd-pose .22s cubic-bezier(.2,.8,.3,1.2); }
 
 /* --- plateau -------------------------------------------------------------------------------- */
@@ -166,8 +169,12 @@ body { margin: 0; background: #0A0E13; overflow: clip; }
 .cd-chip i { font-style: normal; width: 18px; height: 18px; border-radius: 50%; color: #10161D; font: 800 11px/18px Manrope, sans-serif; text-align: center; }
 .cd-chip i.cd-ok { background: #9CC67A; }
 .cd-chip i.cd-ko { background: #D0613F; }
-.cd-pt { position: absolute; transform: translate(-50%, -50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 136px; pointer-events: none; z-index: 1; }
-.cd-som { position: absolute; transform: translate(-50%, -50%); min-width: 38px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 12px; background: #10161D; border: 1px solid #D9A84E; color: #F0CC82; font: 600 13px/22px 'Bodoni Moda', serif; text-align: center; white-space: nowrap; z-index: 2; animation: cd-fade .3s; }
+.cd-pt { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 1; }
+.cd-pt-cartes { display: flex; align-items: center; }
+.cd-pt-cartes > * + * { margin-left: var(--chev, 6px); }
+.cd-seam { position: absolute; left: 340px; top: 526px; transform: translate(-50%, -50%); z-index: 2; display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 10px; background: rgba(16,22,29,.92); border: 1px solid rgba(208,97,63,.7); font: 700 11px Manrope, sans-serif; color: #C9D3DA; white-space: nowrap; }
+.cd-seam i { width: 2px; height: 14px; border-radius: 1px; background: #D0613F; }
+.cd-som { min-width: 38px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 12px; background: #10161D; border: 1px solid #D9A84E; color: #F0CC82; font: 600 13px/22px 'Bodoni Moda', serif; text-align: center; white-space: nowrap; animation: cd-fade .3s; }
 .cd-som.is-partial { border-style: dashed; color: #C9D3DA; }
 
 /* --- 2 · bivouac -------------------------------------------------------------------------- */
@@ -374,3 +381,12 @@ body { margin: 0; background: #0A0E13; overflow: clip; }
 .cd[data-screen='cd-campagne'], .cd[data-screen='cd-pose'] { background: #10161D; }
 .cd[data-screen='cd-bivouac'], .cd[data-screen='cd-revelation'], .cd[data-screen='cd-victoire'], .cd[data-screen='cd-fin'] { background: #0B1016; }
 .cd[data-screen='cd-defaite'] { background: #090C10; }
+
+/* --- vol de la carte posée : grande au centre, puis jusqu'à son palier --------------------- */
+.cd-vol-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+.cd-vol-voile { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(240,204,130,.2) 0, rgba(240,204,130,.06) 190px, rgba(10,14,19,.72) 420px); }
+.cd-vol { position: absolute; left: 603px; top: 268px; width: 160px; height: 224px; border-radius: 12px; opacity: 0; box-shadow: 0 0 0 1px rgba(240,204,130,.5), 0 0 46px 12px rgba(240,204,130,.3), 0 26px 40px rgba(0,0,0,.6); }
+.cd-vol > .cd-carte { border-radius: 12px; }
+.cd-vol-cap { position: absolute; left: 0; right: 0; top: 506px; text-align: center; opacity: 0; text-shadow: 0 2px 10px #0A0E13, 0 0 4px #0A0E13; }
+.cd-vol-qui { font-family: Marcellus, serif; font-size: 26px; line-height: 1.2; margin-top: 2px; }
+.cd-vol-note { font-size: 13px; color: #A9B3BA; }

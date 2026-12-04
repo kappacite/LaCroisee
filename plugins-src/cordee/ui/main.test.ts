@@ -124,13 +124,13 @@ describe('ui cordée', () => {
     expect(root.querySelector('[role="status"]')!.textContent).toContain('Premier joueur libre');
   });
 
-  it('face cachée : rang et poseur, jamais la valeur ; indices et rocher visibles', () => {
+  it('face cachée : dos sans numéro, rang et poseur dans le libellé, jamais la valeur ; indices et rocher visibles', () => {
     const { root, show } = setup();
     const board = empty();
     board[0] = [{ player: '2', rank: 3, card: null, faceUp: false }, { player: '0', rank: 1, card: { v: 7, c: 'noir' }, faceUp: true }, { player: null, rank: 0, card: { v: 9, c: 'blanc' }, faceUp: true }];
     show(poseView({ board }));
     const g = root.querySelector('.cd-pt[data-palier="0"]')!;
-    expect(g.textContent).toContain('#3');
+    expect(g.querySelector('[data-key="0:3"]')!.textContent).not.toMatch(/\d/); // dos sans numéro ni valeur
     expect(g.querySelector('[data-key="0:3"]')!.getAttribute('aria-label')).toBe('Carte face cachée #3, posée par Lou');
     expect(g.querySelector('[data-key="0:1"]')!.getAttribute('aria-label')).toContain('7 noire, #1, posée par Alex, indice');
     expect(g.querySelector('[data-key="0:0"]')!.getAttribute('aria-label')).toBe('9 blanche, rocher');
@@ -248,5 +248,31 @@ describe('ui cordée', () => {
     board[1] = [{ player: '0', rank: 2, card: null, faceUp: false }];
     show(poseView({ board }));
     expect(root.querySelectorAll('.cd-pose-in')).toHaveLength(1);
+  });
+
+  it('pose : la carte posée apparaît en grand au centre puis vole jusqu’à son palier', () => {
+    const anims: Array<{ onfinish: (() => void) | null }> = [];
+    const proto = Element.prototype as unknown as { animate?: unknown };
+    proto.animate = function () { const a = { onfinish: null }; anims.push(a); return a; };
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1366, height: 768, right: 1366, bottom: 768, x: 0, y: 0, toJSON: () => ({}) });
+    try {
+      const { root, show } = setup();
+      const board = empty();
+      show(poseView({ board }));
+      board[2] = [{ player: '1', rank: 1, card: null, faceUp: false }];
+      show(poseView({ board }));
+      expect(root.querySelector('.cd-vol')).not.toBeNull();
+      expect(root.querySelector('.cd-vol-cap')!.textContent).toContain('P3');
+      expect(root.querySelector('[data-key="2:1"]')!.classList.contains('is-volant')).toBe(true);
+      show(poseView({ board })); // un rendu pendant le vol ne le coupe pas
+      expect(root.querySelector('.cd-vol')).not.toBeNull();
+      expect(root.querySelector('[data-key="2:1"]')!.classList.contains('is-volant')).toBe(true);
+      anims.at(-1)!.onfinish!();
+      expect(root.querySelector('.cd-vol')).toBeNull();
+      expect(root.querySelector('[data-key="2:1"]')!.classList.contains('is-volant')).toBe(false);
+    } finally {
+      delete proto.animate;
+      rect.mockRestore();
+    }
   });
 });
