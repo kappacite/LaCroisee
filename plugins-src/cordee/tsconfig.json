@@ -8,7 +8,7 @@
     "lib": ["ES2023"],
     "noEmit": true,
     "skipLibCheck": true,
-    "types": [],
+    "types": ["node"],
     "customConditions": ["source"],
     "allowImportingTsExtensions": true
   },

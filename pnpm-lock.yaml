@@ -324,6 +324,10 @@ importers:
       '@webgames/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
 
   plugins-src/murmures:
     dependencies:
