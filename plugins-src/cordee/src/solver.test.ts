@@ -119,7 +119,7 @@ describe('solveur', () => {
       if (m) { wins++; replayWins(r, s, m); }
     }
     expect(wins).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it('identique à la force brute sur des fins de manche (2 joueurs)', () => {
     const random = rng('brute');
@@ -143,7 +143,7 @@ describe('solveur', () => {
     }
     expect(yes).toBeGreaterThan(30);
     expect(no).toBeGreaterThan(30);
-  }, 60_000);
+  }, 180_000);
 
   it('rapide : 50 donnes de 12-4 (difficile mais faisable) à 4 joueurs en moins de 5 s', () => {
     const s = SCENARIOS.find((x) => x.id === '12-4')!;

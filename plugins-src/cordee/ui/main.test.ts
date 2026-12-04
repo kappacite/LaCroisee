@@ -108,7 +108,7 @@ describe('ui cordée', () => {
   it('carte face cachée affiche le rang et le pseudo, jamais de valeur', () => {
     const { root, show } = setup();
     const board = empty();
-    board[0] = [{ player: '2', rank: 3, card: null }, { player: '0', rank: 1, card: { v: 7, c: 'noir' } }, { player: '2', rank: 2, card: { v: 9, c: 'blanc' } }];
+    board[0] = [{ player: '2', rank: 3, card: null, faceUp: false }, { player: '0', rank: 1, card: { v: 7, c: 'noir' }, faceUp: false }, { player: '2', rank: 2, card: { v: 9, c: 'blanc' }, faceUp: false }];
     show(poseView({ board }));
     const p0 = root.querySelector('[data-palier="0"]')!.textContent!;
     expect(p0).toContain('?');
@@ -116,6 +116,30 @@ describe('ui cordée', () => {
     expect(p0).toContain('7●');
     expect(p0).toContain('(cachée)');
     expect(p0).toContain('9○');
+  });
+
+  it('cartes ouvertes : rang et pseudo ; « (cachée) » seulement pour ma carte face cachée', () => {
+    const { root, show } = setup();
+    const board = empty();
+    board[0] = [{ player: '2', rank: 1, card: { v: 5, c: 'noir' }, faceUp: true }];
+    board[1] = [{ player: '0', rank: 2, card: { v: 6, c: 'blanc' }, faceUp: true }];
+    board[2] = [{ player: '0', rank: 3, card: { v: 7, c: 'noir' }, faceUp: false }];
+    show(poseView({ board }));
+    const t = (p: number) => root.querySelector(`[data-palier="${p}"] .cd-cards`)!.textContent!;
+    expect(t(0)).toContain('#1 · Lou');
+    expect(t(0)).not.toContain('(cachée)');
+    expect(t(1)).toContain('#2 · Alex');
+    expect(t(1)).not.toContain('(cachée)');
+    expect(t(2)).toContain('(cachée)');
+  });
+
+  it('pose : les cartes montrées au bivouac restent visibles', () => {
+    const { root, show } = setup();
+    show(poseView({ shown: { '0': { v: 5, c: 'noir' }, '1': { v: 9, c: 'blanc' }, '2': { v: 1, c: 'noir' } } }));
+    expect(root.querySelector('.cd-shown')!.textContent).toContain('<img src=x> : 9○');
+    expect(root.querySelector('.cd-shown')!.textContent).toContain('Alex : 5●');
+    show(poseView());
+    expect(root.querySelector('.cd-shown')).toBeNull();
   });
 
   it('brouillard affiche « ? » et les contraintes passent par constraintLabel', () => {
@@ -128,12 +152,15 @@ describe('ui cordée', () => {
   it('révélation : Suivant envoie suivant ; fin affiche les échecs et Continuer', () => {
     const { root, client, show } = setup();
     const board = empty();
-    board[0] = [{ player: '2', rank: 1, card: null }];
+    board[0] = [{ player: '2', rank: 1, card: null, faceUp: false }];
     show(poseView({ phase: 'revelation', board, revealed: 0 }));
     const next = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Suivant')!;
     next.click();
     expect(client.act).toHaveBeenCalledWith('suivant', {});
-    board[0] = [{ player: '2', rank: 1, card: { v: 4, c: 'noir' } }];
+    next.focus();
+    show(poseView({ phase: 'revelation', board, revealed: 0 }));
+    expect((document.activeElement as HTMLElement).textContent).toBe('Suivant');
+    board[0] = [{ player: '2', rank: 1, card: { v: 4, c: 'noir' }, faceUp: false }];
     show(poseView({ phase: 'revelation', board, revealed: 1, evaluation: { win: false, failures: [{ palier: 0, label: 'P1 : palier vide' }] } }));
     expect(root.textContent).toContain('La cordée a chuté');
     expect(root.textContent).toContain('P1 : palier vide');
@@ -154,7 +181,7 @@ describe('ui cordée', () => {
   it('les pseudos passent par textContent ; refus → toast role=alert', () => {
     const { root, show, fail } = setup();
     const board = empty();
-    board[0] = [{ player: '1', rank: 1, card: null }];
+    board[0] = [{ player: '1', rank: 1, card: null, faceUp: false }];
     show(poseView({ board }));
     expect(root.querySelector('img')).toBeNull();
     expect(root.querySelector('[data-palier="0"]')!.textContent).toContain('<img src=x>');
@@ -203,10 +230,10 @@ describe('ui cordée', () => {
   it('révélation : flip seulement sur les cartes nouvellement ouvertes', () => {
     const { root, show } = setup();
     const board = empty();
-    board[0] = [{ player: '2', rank: 1, card: { v: 4, c: 'noir' } }, { player: '2', rank: 2, card: null }];
+    board[0] = [{ player: '2', rank: 1, card: { v: 4, c: 'noir' }, faceUp: false }, { player: '2', rank: 2, card: null, faceUp: false }];
     show(poseView({ phase: 'revelation', board, revealed: 1 }));
     expect(root.querySelectorAll('.cd-flip')).toHaveLength(0);
-    board[0] = [{ player: '2', rank: 1, card: { v: 4, c: 'noir' } }, { player: '2', rank: 2, card: { v: 6, c: 'blanc' } }];
+    board[0] = [{ player: '2', rank: 1, card: { v: 4, c: 'noir' }, faceUp: false }, { player: '2', rank: 2, card: { v: 6, c: 'blanc' }, faceUp: false }];
     show(poseView({ phase: 'revelation', board, revealed: 2 }));
     expect(root.querySelectorAll('.cd-flip')).toHaveLength(1);
   });

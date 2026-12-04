@@ -8,7 +8,7 @@ export interface State {
   round: Round | null; ended: boolean;
   players: PlayerId[];
 }
-export interface PublicPlaced { player: PlayerId | null; rank: number; card: Card | null } // card null = face cachée non révélée
+export interface PublicPlaced { player: PlayerId | null; rank: number; card: Card | null; faceUp: boolean } // card null = face cachée non révélée
 export interface View {
   phase: State['phase']; won: string[]; unlocked: string[]; budget: number;
   last: string | null; lastWin: boolean; // dernier scénario joué et son issue (budget = celui d'un nouvel essai)
@@ -52,7 +52,7 @@ export function roundView(s: State, player: PlayerId): View {
     pal.map((x) => {
       const open = x.faceUp || x.player === null || x.player === player || idx < r.revealed; // le poseur se souvient de sa carte
       if (!x.faceUp) idx++; // les cartes déjà publiques ne comptent pas comme étape
-      return { player: x.player, rank: x.rank, card: open ? x.card : null };
+      return { player: x.player, rank: x.rank, card: open ? x.card : null, faceUp: x.faceUp };
     }),
   );
   const handCounts: Record<PlayerId, number> = {};

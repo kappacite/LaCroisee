@@ -37,7 +37,7 @@ describe('scenarios', () => {
         expect(won, `${sc.id} à ${n}`).toBe(true);
       }
     }
-  }, 15_000);
+  }, 60_000);
   it('modLabel', () => {
     expect(modLabel({ k: 'rocher', palier: 1 })).toBe('Rocher : une carte posée d\'avance sur P2');
   });

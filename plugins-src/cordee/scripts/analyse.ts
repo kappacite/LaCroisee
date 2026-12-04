@@ -25,13 +25,19 @@ interface Result {
 const rng = (seed: string) => createRandom(seedToRngState(seed)).random;
 const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
+const rocherOf = (r: Round): { card: Card; palier: number } | null => {
+  const palier = r.board.findIndex((pal) => pal.some((x) => x.player === null));
+  const x = r.board[palier]?.find((y) => y.player === null);
+  return x ? { card: copy(x.card), palier } : null;
+};
+
 function runJob(job: Job, o: Opts): Result {
   const sc = SCENARIOS.find((s) => s.id === job.id) as Scenario;
   const players: PlayerId[] = Array.from({ length: job.n }, (_, p) => String(p));
   const budget = hasMod(sc, 'silence') ? 0 : 4;
   const res: Result = { id: job.id, n: job.n, plafond: 0, plafondBot: 0, bot: 0, botGames: o.botGames, games: o.games, lines: [] };
-  const line = (seed: string, bot: string, hands: Record<PlayerId, Card[]>, moves: Move[], win: boolean, failures: unknown[]): void => {
-    if (o.withLines) res.lines.push(JSON.stringify({ scenario: job.id, players: job.n, seed, bot, hands, moves, win, failures }));
+  const line = (seed: string, bot: string, hands: Record<PlayerId, Card[]>, moves: Move[], win: boolean, failures: unknown[], rocher: unknown = null): void => {
+    if (o.withLines) res.lines.push(JSON.stringify({ scenario: job.id, players: job.n, seed, bot, hands, moves, win, failures, rocher }));
   };
   for (let i = 0; i < Math.max(o.games, o.botGames); i++) {
     const seed = `${o.seed}:${job.id}:${job.n}:${i}`;
@@ -43,7 +49,7 @@ function runJob(job: Job, o: Opts): Result {
       if (i < o.botGames && sol) res.plafondBot++;
       if (i < o.games) {
         const moves = (sol ?? []).map((m, k) => ({ rank: k + 1, player: m.player, card: m.card, palier: m.palier, faceUp: false }));
-        line(seed, 'plafond', hands, moves, sol !== null, []);
+        line(seed, 'plafond', hands, moves, sol !== null, [], rocherOf(r));
       }
     }
     if (i < o.botGames) {
@@ -66,7 +72,7 @@ function runJob(job: Job, o: Opts): Result {
       }
       const ev = (r as Round).evaluation as NonNullable<Round['evaluation']>;
       if (ev.win) res.bot++;
-      line(seed, 'equitable', hands, moves, ev.win, ev.failures);
+      line(seed, 'equitable', hands, moves, ev.win, ev.failures, rocherOf(r));
     }
   }
   return res;
@@ -114,7 +120,8 @@ if (!isMainThread) {
       process.stderr.write(`\r${results.length}/${jobs.length}`);
       feed();
     });
-    worker.on('exit', () => { if (--live === 0) { process.stderr.write('\n'); finish(); } });
+    worker.on('error', (e) => { console.error(e); process.exit(1); });
+    worker.on('exit', () => { if (--live === 0) { process.stderr.write('\n'); if (results.length !== jobs.length) { console.error('worker terminé sans résultat'); process.exit(1); } finish(); } });
     feed();
   }
 }

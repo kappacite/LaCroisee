@@ -21,6 +21,7 @@ const btn = (text: string, cls = 'wg-btn', onclick?: () => void): HTMLButtonElem
   return b;
 };
 // colour never alone: noir ●, blanc ○
+const focusable = (b: HTMLButtonElement, key: string): HTMLButtonElement => { b.dataset.focus = key; return b; };
 const cardText = (c: Card): string => `${c.v}${c.c === 'noir' ? '●' : '○'}`;
 const cardName = (c: Card): string => `${c.v} ${c.c}`;
 
@@ -38,7 +39,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
 
   const rerender = () => { if (last) render(last); };
 
-  function cardEl(c: Card | null, who: string | null, rank: number, mine: boolean, flip: boolean): HTMLElement {
+  function cardEl(c: Card | null, who: string | null, rank: number, mine: boolean, flip: boolean, faceUpCard = false): HTMLElement {
     const li = el('li', 'cd-card');
     if (c === null) {
       li.classList.add('cd-card--down');
@@ -46,8 +47,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     } else {
       li.classList.add(c.c === 'noir' ? 'cd-noir' : 'cd-blanc');
       li.append(el('span', 'cd-val', cardText(c)));
-      if (who === null) li.append(el('span', 'cd-meta', 'rocher'));
-      else if (mine) li.append(el('span', 'cd-meta', `#${rank} (cachée)`));
+      li.append(el('span', 'cd-meta', who === null ? 'rocher' : `#${rank} · ${who}${mine && !faceUpCard ? ' (cachée)' : ''}`));
       if (flip) li.classList.add('cd-flip');
     }
     return li;
@@ -118,18 +118,22 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     return [h];
   }
 
-  function renderBivouac(v: View, me: string): HTMLElement[] {
-    const mine = v.shown[me] ?? null;
-    const out = header(v);
-    const status = el('p', 'cd-status', mine ? 'En attente des autres joueurs' : 'Choisissez la carte à montrer aux autres');
-    status.setAttribute('role', 'status');
+  const shownEl = (v: View): HTMLElement => {
     const shown = el('ul', 'cd-shown');
     shown.append(...Object.entries(v.shown).map(([p, c]) => {
       const li = el('li', 'cd-card', `${client.nameOf(p)} : `);
       li.append(el('span', 'cd-val', c ? cardText(c) : '…'));
       return li;
     }));
-    out.push(status, shown, handEl(v, mine === null, (i) => client.act('montrer', { card: i })));
+    return shown;
+  };
+
+  function renderBivouac(v: View, me: string): HTMLElement[] {
+    const mine = v.shown[me] ?? null;
+    const out = header(v);
+    const status = el('p', 'cd-status', mine ? 'En attente des autres joueurs' : 'Choisissez la carte à montrer aux autres');
+    status.setAttribute('role', 'status');
+    out.push(status, shownEl(v), handEl(v, mine === null, (i) => client.act('montrer', { card: i })));
     return out;
   }
 
@@ -151,7 +155,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
         const key = `${p}:${x.rank}:${x.player}`;
         const flip = revel && x.card !== null && !seen.has(key);
         if (revel && x.card !== null) seen.add(key);
-        return cardEl(x.card, x.player === null ? null : client.nameOf(x.player), x.rank, x.player === me && x.card !== null, flip);
+        return cardEl(x.card, x.player === null ? null : client.nameOf(x.player), x.rank, x.player === me && x.card !== null, flip, x.faceUp);
       }));
       sec.append(cards);
       if (!revel) {
@@ -176,7 +180,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const status = el('p', 'cd-status', v.turn === null ? 'Premier joueur libre' : v.turn === me ? 'À toi de jouer' : `À ${client.nameOf(v.turn)} de jouer`);
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    out.push(status, boardEl(v, me, can, false));
+    out.push(status);
+    if (Object.values(v.shown).some((c) => c !== null)) out.push(shownEl(v));
+    out.push(boardEl(v, me, can, false));
     const hint = el('label', 'cd-hint');
     const box = el('input');
     box.type = 'checkbox';
@@ -204,9 +210,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
         ul.append(...ev.failures.map((f) => el('li', '', f.label)));
         out.push(ul);
       }
-      out.push(btn('Continuer', 'wg-btn', () => client.act('continuer', {})));
+      out.push(focusable(btn('Continuer', 'wg-btn', () => client.act('continuer', {})), 'next'));
     } else {
-      out.push(btn('Suivant', 'wg-btn', () => client.act('suivant', {})));
+      out.push(focusable(btn('Suivant', 'wg-btn', () => client.act('suivant', {})), 'next'));
     }
     return out;
   }

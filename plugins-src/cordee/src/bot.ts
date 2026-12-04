@@ -87,6 +87,7 @@ export const fairBot: Bot = ({ view, player, legal, random }): ActionIntent => {
   const v = view as View;
   if (v.phase === 'choix') {
     // Abandon quand le budget d'indices est au plafond (7) : évite de s'acharner sur un scénario trop dur.
+    if (v.last !== null && !v.lastWin && scenarioById(v.last)?.mods.some((m) => m.k === 'silence')) return { name: 'terminer', payload: {} }; // silence perdu : le budget ne monte plus
     const next = v.budget < 7 ? v.unlocked.find((id) => !v.won.includes(id)) : undefined;
     return next ? { name: 'choisir', payload: { scenario: next } } : { name: 'terminer', payload: {} };
   }
