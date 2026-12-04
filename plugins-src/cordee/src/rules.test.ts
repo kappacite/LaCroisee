@@ -107,6 +107,23 @@ describe('rules', () => {
     expect(m.tryAct('0', 'suivant', {}).ok).toBe(false);
   });
 
+  it('révélation : les cartes face visible ne sont pas des étapes', () => {
+    const m = start('1-1', 2);
+    let first = true;
+    while (m.state.phase === 'pose') {
+      const r = m.state.round!;
+      const p = r.turn ?? '0';
+      for (let q = 0; q < r.board.length; q++) {
+        if (checkPlacement(r, sc(r.scenario), p, 0, q, first) === null) { m.act(p, 'poser', { card: 0, palier: q, faceUp: first }); break; }
+      }
+      first = false;
+    }
+    for (let i = 0; i < 11; i++) m.act('0', 'suivant', {});
+    expect(m.tryAct('0', 'suivant', {}).ok).toBe(false);
+    expect((m.view('0').view as View).evaluation).not.toBeNull();
+    expect(m.tryAct('0', 'continuer', {}).ok).toBe(true);
+  });
+
   it('révélation : rocher d’abord, face cachée en ordre de palier', () => {
     const m = start('5-4');
     const v0 = m.view('0').view as View;

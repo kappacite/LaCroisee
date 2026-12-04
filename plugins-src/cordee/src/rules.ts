@@ -11,6 +11,7 @@ export interface State {
 export interface PublicPlaced { player: PlayerId | null; rank: number; card: Card | null } // card null = face cachée non révélée
 export interface View {
   phase: State['phase']; won: string[]; unlocked: string[]; budget: number;
+  last: string | null; lastWin: boolean; // dernier scénario joué et son issue (budget = celui d'un nouvel essai)
   scenario: string | null;
   constraints: (Constraint[] | null)[]; // null = brouillard actif
   board: PublicPlaced[][];
@@ -23,7 +24,8 @@ export interface View {
 const unlockedIds = (won: string[]): string[] =>
   SCENARIOS.filter((sc, i) => i === 0 || won.includes(sc.id) || won.includes((SCENARIOS[i - 1] as Scenario).id)).map((sc) => sc.id);
 
-const total = (r: Round): number => r.board.reduce((n, p) => n + p.length, 0);
+/** Étapes de révélation = cartes encore cachées à au moins un joueur (face cachée). */
+const total = (r: Round): number => r.board.reduce((n, p) => n + p.filter((x) => !x.faceUp).length, 0);
 const scenarioOf = (r: Round): Scenario => scenarioById(r.scenario) as Scenario;
 const hintsLeft = (r: Round): number => r.budget - r.hintsUsed;
 
@@ -40,7 +42,7 @@ const sync = (s: State, ctx: ActionContext): void => ctx.setActive(activeFor(s, 
 
 export function roundView(s: State, player: PlayerId): View {
   const r = s.round;
-  const base = { phase: s.phase, won: s.won, unlocked: unlockedIds(s.won), budget: s.budget };
+  const base = { phase: s.phase, won: s.won, unlocked: unlockedIds(s.won), budget: s.budget, last: s.last, lastWin: s.lastWin };
   if (!r) {
     return { ...base, scenario: null, constraints: [], board: [], hand: [], handCounts: {}, turn: null, hintsLeft: 0, placed: 0, shown: {}, revealed: 0, evaluation: null };
   }
@@ -49,7 +51,7 @@ export function roundView(s: State, player: PlayerId): View {
   const board: PublicPlaced[][] = r.board.map((pal) =>
     pal.map((x) => {
       const open = x.faceUp || x.player === null || x.player === player || idx < r.revealed; // le poseur se souvient de sa carte
-      idx++;
+      if (!x.faceUp) idx++; // les cartes déjà publiques ne comptent pas comme étape
       return { player: x.player, rank: x.rank, card: open ? x.card : null };
     }),
   );
