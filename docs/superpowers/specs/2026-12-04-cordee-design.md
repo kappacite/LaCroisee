@@ -68,27 +68,33 @@ et exporter des données pour entraîner une IA.
 | `eboulement` | 5 paliers seulement |
 | `bivouac` | phase avant la pose : chaque joueur choisit une carte de sa main et la montre à tous (elle reste en main) |
 
-## Campagne (première version, à calibrer)
+## Campagne (calibrée)
 Chaque montagne a une **famille vedette** (introduite ou approfondie), mais **chaque niveau mêle plusieurs familles** :
 2 contraintes au niveau 1, 3 aux niveaux 2-3, 3-4 au niveau 4, qui ajoute en plus un modificateur. Les familles déjà vues reviennent
 en appui dans les montagnes suivantes.
-Les valeurs sont un brouillon : le calibrage (voir Analyse) les ajuste pour viser un plafond omniscient qui descend
-d'environ 95 % (1-1) à environ 40 % (12-4), sans scénario sous 20 % ni plateau de difficulté.
+Valeurs calibrées au plafond omniscient (voir `docs/cordee-analyse.md`) : chaque scénario ≥ 20 % à 2, 3 et 4 joueurs, et au sein
+d'une montagne le plafond moyen ne remonte jamais de plus de 10 points d'un niveau au suivant. Le plafond mesure la faisabilité
+cartes visibles, pas la difficulté due à l'information cachée : les scénarios d'ordre, de couleurs, de parité, de joueurs ou à
+brouillard/silence/bivouac peuvent rester à ~100 % de plafond. Seules les familles pilotées par les valeurs (sommes, proximité,
+extrêmes) ont été resserrées.
+Remplacement structurel : 12-4, `P3 samePrev` (contradictoire avec `arete`) devient `P2 sameCount P1`, le `rocher` passe de P4 à P1
+et `color black` de P6 à P1. 10-2 et 11-2 (impossibles : un seul palier d'une carte au sommet plafonne les sommes) ne changent que
+des valeurs (`count` 1 → 2 au sommet, ou `count` déplacé).
 
 | # | Montagne (vedette) | Niv. 1 | Niv. 2 | Niv. 3 | Niv. 4 |
 |---|---|---|---|---|---|
-| 1 | Les Contreforts (bases, nombre) | aucune | P1 count 1 ; P5 hasColor white | P2 sum 3..7 ; P6 countMin 3 ; P4 color black | P2 colorMax white 1 ; P4 closest 10 ; P6 count 2 ; `arete` |
-| 2 | Le Col des Sommes (sommes, proximité) | P1 sum 1..5 ; P4 count 2 | P6 sum 25..40 ; P2 color black ; P3 countMax 2 | P3 closest 12 ; P1 count 1 ; P5 hasColor white | P2 sum 6..9 ; P5 sum 18..22 ; P4 colorMax black 1 ; `silence` |
-| 3 | Les Jumelles (couleurs) | P2 color black ; P5 countMax 2 | P5 color white ; P1 hasColor black ; P3 sum 8..12 | P3 colorEven ; P6 color black ; P1 order 1 | P1 color white ; P4 colorEven ; P2 closest 7 ; P6 colorMax white 1 ; `vent` |
-| 4 | Le Pic du Premier Pas (ordre) | P4 order 1 ; P2 color white | P1 order 12 ; P6 count 2 ; P3 parity even | P6 order 1 ; P2 order 6 ; P4 closest 15 | P3 order 1 + order 2 ; P5 order 12 ; P1 colorMax black 1 ; `vent` |
-| 5 | Le Glacier (valeurs, extrêmes) | P2 parity even ; P6 holdsMax | P4 parity odd ; P6 minValue 7 ; P1 holdsMin | P1 maxValue 3 ; P5 parity even ; P3 double ; P2 order 12 | P3 contains 12 ; P6 parity odd ; P4 sumParity odd ; `rocher` P1 |
-| 6 | Les Compagnons (joueurs) | P6 everyPlayer ; P1 count 1 | P1 onePlayer ; P4 everyPlayer ; P3 color black | P2 everyPlayer ; P5 everyPlayer ; P3 closest 11 | P3 onePlayer ; P6 everyPlayer ; P1 order 12 ; `bivouac` |
-| 7 | Les Miroirs (relations) | P3 samePrev ; P6 hasColor black | P5 sameCount P1 ; P2 sum 4..8 ; P4 order 1 | P2 samePrev ; P6 samePrev ; P4 colorEven | P4 samePrev ; P6 sameCount P2 ; P1 parity odd ; `brouillard` P4 |
-| 8 | La Descente | `descente` ; P3 count 2 | `descente` ; P6 count 1 ; P1 hasColor white | `descente` ; P1 order 1 ; P6 sum 1..4 ; P3 closest 13 | `descente` ; P2 color white ; P3 samePrev ; P5 everyPlayer ; `silence` |
-| 9 | Le Brouillard | `brouillard` P3 ; P3 count 2 ; P5 color black | `brouillard` P5 ; P5 parity odd ; P2 order 1 | `brouillard` P2 ; P2 order 12 ; P6 color black ; P4 closest 14 | `brouillard` P4 ; P4 colorEven ; P1 onePlayer ; P6 holdsMax ; `vent` |
-| 10 | L'Éboulement | `eboulement` ; P1 count 1 | `eboulement` ; P5 count 1 ; P2 colorMax white 1 | `eboulement` ; P1 sum 1..4 ; P3 everyPlayer ; P5 parity even | `eboulement` ; P2 samePrev ; P4 double ; P5 order 12 ; `rocher` P3 |
-| 11 | L'Arête | `arete` ; P2 hasColor black | `arete` ; P1 count 1 ; P6 count 1 ; P4 parity even | `arete` ; P3 sum 12..14 ; P4 order 1 ; P6 holdsMax | `arete` ; P2 color black ; P5 color white ; P3 closest 10 ; `bivouac` |
-| 12 | Le Sommet | P1 order 1 ; P6 order 12 ; P3 colorEven ; P5 closest 18 | P2 sum 5..8 ; P4 double ; P6 colorMax black 1 ; `vent` | `brouillard` P5 ; P5 everyPlayer ; P1 parity even ; P3 samePrev ; `silence` | P1 count 1 ; P3 samePrev ; P6 color black ; P2 colorMax white 1 ; `arete` + `rocher` P4 |
+| 1 | Les Contreforts (bases, nombre) | aucune | P1 count 3 ; P5 hasColor white | P1 countMin 3 ; P2 sum 4..10 ; P4 color black | P2 colorMax white 1 ; P4 closest 12 ; P6 count 2 ; `arete` |
+| 2 | Le Col des Sommes (sommes, proximité) | P1 sum 10..12 ; P4 count 2 | P2 color black ; P3 countMax 2 ; P6 sum 14..16 | P1 count 3 ; P1 closest 12 ; P5 hasColor white | P2 sum 11..13 ; P4 colorMax black 1 ; P5 sum 18..22 ; `silence` |
+| 3 | Les Jumelles (couleurs) | P5 countMax 1 ; P6 color black | P1 hasColor black ; P2 sum 12..14 ; P5 color white | P1 order 1 ; P3 colorEven ; P6 color black | P1 color white ; P4 colorEven ; P6 closest 12 ; P6 colorMax white 1 ; `vent` |
+| 4 | Le Pic du Premier Pas (ordre) | P2 color white ; P4 order 1 | P1 order 12 ; P3 parity even ; P6 count 2 | P2 order 6 ; P4 closest 15 ; P6 order 1 | P1 colorMax black 1 ; P3 order 1 ; P3 order 2 ; P5 order 12 ; `vent` |
+| 5 | Le Glacier (valeurs, extrêmes) | P1 holdsMax ; P2 parity even | P1 minValue 11 ; P4 parity odd ; P6 holdsMin | P1 maxValue 5 ; P1 double ; P2 order 12 ; P5 parity even | P3 contains 12 ; P4 sumParity odd ; P6 parity odd ; `rocher` P1 |
+| 6 | Les Compagnons (joueurs) | P1 count 1 ; P6 everyPlayer | P1 onePlayer ; P3 color black ; P4 everyPlayer | P3 closest 14 ; P5 everyPlayer ; P6 everyPlayer | P1 order 12 ; P3 onePlayer ; P6 everyPlayer ; `bivouac` |
+| 7 | Les Miroirs (relations) | P3 samePrev ; P6 hasColor black | P2 sum 12..13 ; P4 order 1 ; P5 sameCount P1 | P2 samePrev ; P4 colorEven ; P6 samePrev | P1 parity odd ; P4 samePrev ; P6 sameCount P2 ; `brouillard` P4 |
+| 8 | La Descente | P3 count 2 ; `descente` | P1 hasColor white ; P6 count 1 ; `descente` | P1 order 1 ; P3 closest 13 ; P6 sum 1..4 ; `descente` | P2 color white ; P3 samePrev ; P5 everyPlayer ; `descente` ; `silence` |
+| 9 | Le Brouillard | P3 count 2 ; P5 color black ; `brouillard` P3 | P2 order 1 ; P5 parity odd ; `brouillard` P5 | P2 order 12 ; P4 closest 14 ; P6 color black ; `brouillard` P2 | P1 onePlayer ; P4 colorEven ; P6 holdsMax ; `brouillard` P4 ; `vent` |
+| 10 | L'Éboulement | P1 count 1 ; `eboulement` | P5 count 2 ; P5 colorMax white 0 ; `eboulement` | P1 sum 1..4 ; P3 everyPlayer ; P5 parity even ; `eboulement` | P2 samePrev ; P4 double ; P5 order 12 ; `eboulement` ; `rocher` P3 |
+| 11 | L'Arête | P2 hasColor black ; `arete` | P1 count 3 ; P4 parity even ; P6 count 2 ; `arete` | P2 sum 13..15 ; P2 holdsMax ; P4 order 1 ; `arete` | P1 color black ; P2 closest 14 ; P6 color white ; `arete` ; `bivouac` |
+| 12 | Le Sommet | P1 order 1 ; P3 colorEven ; P5 closest 18 ; P6 order 12 | P2 sum 5..8 ; P4 double ; P6 colorMax black 1 ; `vent` | P1 parity even ; P3 samePrev ; P5 everyPlayer ; `brouillard` P5 ; `silence` | P1 count 1 ; P1 color black ; P2 colorMax white 1 ; P2 sameCount P1 ; `arete` ; `rocher` P1 |
 
 Avec `eboulement`, les références de palier s'appliquent aux paliers P1 à P5.
 

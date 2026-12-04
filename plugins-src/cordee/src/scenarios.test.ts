@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { palierCount } from './core.ts';
+import { createRandom, seedToRngState } from '@webgames/sdk';
+import { newRound, palierCount } from './core.ts';
+import { solve } from './solver.ts';
 import { MOUNTAINS, SCENARIOS, modLabel, scenarioById } from './scenarios.ts';
 
 describe('scenarios', () => {
@@ -24,8 +26,18 @@ describe('scenarios', () => {
   });
   it('1-4 correspond à la spec', () => {
     expect(scenarioById('1-4')).toEqual({ id: '1-4', mountain: 1, level: 4, mods: [{ k: 'arete' }],
-      constraints: [[], [{ k: 'colorMax', color: 'blanc', n: 1 }], [], [{ k: 'closest', v: 10 }], [], [{ k: 'count', n: 2 }]] });
+      constraints: [[], [{ k: 'colorMax', color: 'blanc', n: 1 }], [], [{ k: 'closest', v: 12 }], [], [{ k: 'count', n: 2 }]] });
   });
+  it('chaque scénario est gagnable', () => {
+    for (const sc of SCENARIOS) {
+      for (const n of [2, 3, 4]) {
+        const players = ['0', '1', '2', '3'].slice(0, n);
+        let won = false;
+        for (let i = 0; i < 20 && !won; i++) won = solve(newRound(sc, players, 4, createRandom(seedToRngState(`g:${sc.id}:${n}:${i}`)).random), sc) !== null;
+        expect(won, `${sc.id} à ${n}`).toBe(true);
+      }
+    }
+  }, 15_000);
   it('modLabel', () => {
     expect(modLabel({ k: 'rocher', palier: 1 })).toBe('Rocher : une carte posée d\'avance sur P2');
   });

@@ -145,10 +145,13 @@ describe('solveur', () => {
     expect(no).toBeGreaterThan(30);
   }, 60_000);
 
-  it('rapide : 50 donnes de 12-4 à 4 joueurs en moins de 5 s', () => {
+  it('rapide : 50 donnes de 12-4 (difficile mais faisable) à 4 joueurs en moins de 5 s', () => {
     const s = SCENARIOS.find((x) => x.id === '12-4')!;
     const t = Date.now();
-    for (let k = 0; k < 50; k++) solve(newRound(s, ['0', '1', '2', '3'], 4, rng(`f${k}`)), s);
+    let wins = 0;
+    for (let k = 0; k < 50; k++) if (solve(newRound(s, ['0', '1', '2', '3'], 4, rng(`f${k}`)), s)) wins++;
     expect(Date.now() - t).toBeLessThan(5000);
+    expect(wins).toBeGreaterThan(5);
+    expect(wins).toBeLessThan(45);
   });
 });
