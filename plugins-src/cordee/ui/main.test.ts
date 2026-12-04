@@ -161,4 +161,53 @@ describe('ui cordée', () => {
     fail('Non.');
     expect(root.querySelector('.wg-toast')!.getAttribute('role')).toBe('alert');
   });
+
+  it('le focus reste sur la carte sélectionnée', () => {
+    const { root, show } = setup();
+    show(poseView());
+    const b = root.querySelectorAll<HTMLButtonElement>('[data-hand] button')[1]!;
+    b.focus();
+    b.click();
+    expect(document.activeElement).toBe(root.querySelectorAll('[data-hand] button')[1]);
+    expect((document.activeElement as HTMLElement).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('plus d’indice : la case décochée, jamais de faceUp', () => {
+    const { root, client, show } = setup();
+    show(poseView());
+    root.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    show(poseView({ hintsLeft: 0 }));
+    const box = root.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(box.checked).toBe(false);
+    expect(box.disabled).toBe(true);
+    root.querySelectorAll<HTMLButtonElement>('[data-hand] button')[0]!.click();
+    root.querySelector<HTMLButtonElement>('[data-palier="0"] button')!.click();
+    expect(client.act).toHaveBeenCalledWith('poser', { card: 0, palier: 0, faceUp: false });
+  });
+
+  it('joueur inactif : contrôles nativement désactivés', () => {
+    const { root, show } = setup();
+    show(poseView({ turn: '1' }, { active: ['1'] }));
+    const all = [...root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-hand] button, .cd-drop, input[type="checkbox"]')];
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.every((e) => e.disabled)).toBe(true);
+  });
+
+  it('aria-label du scénario : gagné et réessayer', () => {
+    const { root, show } = setup();
+    show(view({ won: ['1-1'], unlocked: ['1-1', '1-2'], last: '1-2', lastWin: false, budget: 5 }));
+    expect(root.querySelector('[data-sc="1-1"]')!.getAttribute('aria-label')).toContain('gagné');
+    expect(root.querySelector('[data-sc="1-2"]')!.getAttribute('aria-label')).toContain('Réessayer : 5 indices');
+  });
+
+  it('révélation : flip seulement sur les cartes nouvellement ouvertes', () => {
+    const { root, show } = setup();
+    const board = empty();
+    board[0] = [{ player: '2', rank: 1, card: { v: 4, c: 'noir' } }, { player: '2', rank: 2, card: null }];
+    show(poseView({ phase: 'revelation', board, revealed: 1 }));
+    expect(root.querySelectorAll('.cd-flip')).toHaveLength(0);
+    board[0] = [{ player: '2', rank: 1, card: { v: 4, c: 'noir' } }, { player: '2', rank: 2, card: { v: 6, c: 'blanc' } }];
+    show(poseView({ phase: 'revelation', board, revealed: 2 }));
+    expect(root.querySelectorAll('.cd-flip')).toHaveLength(1);
+  });
 });

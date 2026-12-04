@@ -33,6 +33,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
   let faceUp = false;
   let confirmEnd = false;
   let last: PV | null = null;
+  let prevPhase = '';
   const seen = new Set<string>(); // cartes déjà retournées à l'écran (animation des nouvelles)
 
   const rerender = () => { if (last) render(last); };
@@ -63,14 +64,15 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
         const open = v.unlocked.includes(sc.id);
         const b = btn('', 'wg-btn cd-sc');
         b.dataset.sc = sc.id;
-        b.setAttribute('aria-label', `Montagne ${m}, niveau ${sc.level} : ${MOUNTAINS[m - 1]}`);
+        const retry = sc.id === v.last && !v.lastWin;
+        const retryText = sc.mods.some((x) => x.k === 'silence') ? 'Réessayer : sans indice' : `Réessayer : ${v.budget} indice${v.budget > 1 ? 's' : ''}`;
+        b.setAttribute('aria-label', `Montagne ${m}, niveau ${sc.level} : ${MOUNTAINS[m - 1]}${v.won.includes(sc.id) ? ', gagné' : ''}${retry ? `, ${retryText}` : ''}`);
         b.setAttribute('aria-disabled', String(!open));
         b.append(el('span', 'cd-lvl', `Niveau ${sc.level}`));
         if (v.won.includes(sc.id)) b.append(el('span', 'wg-badge', 'gagné'));
-        if (sc.id === v.last && !v.lastWin) {
+        if (retry) {
           b.classList.add('cd-current');
-          const silence = sc.mods.some((x) => x.k === 'silence');
-          b.append(el('span', 'cd-retry', silence ? 'Réessayer : sans indice' : `Réessayer : ${v.budget} indice${v.budget > 1 ? 's' : ''}`));
+          b.append(el('span', 'cd-retry', retryText));
         }
         b.onclick = () => { if (open) client.act('choisir', { scenario: sc.id }); };
         levels.append(b);
@@ -95,7 +97,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       const b = btn(cardText(c), `wg-btn cd-hcard ${c.c === 'noir' ? 'cd-noir' : 'cd-blanc'}`, () => { if (can) onPick(i); });
       b.setAttribute('aria-label', cardName(c));
       b.setAttribute('aria-pressed', String(selected === i));
-      b.setAttribute('aria-disabled', String(!can));
+      b.disabled = !can;
+      b.dataset.focus = `h${i}`;
       li.append(b);
       ul.append(li);
     });
@@ -158,7 +161,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
           selected = null;
           faceUp = false;
         });
-        drop.setAttribute('aria-disabled', String(!can || selected === null));
+        drop.disabled = !can || selected === null;
+        drop.dataset.focus = `d${p}`;
         sec.append(drop);
       }
       board.append(sec);
@@ -177,7 +181,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const box = el('input');
     box.type = 'checkbox';
     box.checked = faceUp;
-    box.disabled = v.hintsLeft <= 0;
+    box.disabled = !can || v.hintsLeft <= 0;
+    box.dataset.focus = 'hint';
     box.onchange = () => { faceUp = box.checked; };
     hint.append(box, ` face visible (indice) — ${v.hintsLeft} restant${v.hintsLeft > 1 ? 's' : ''}`);
     out.push(hint, handEl(v, can, (i) => { selected = i; rerender(); }));
@@ -210,6 +215,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const v = pv.view;
     if (v.phase !== 'choix') confirmEnd = false;
     if (v.phase !== 'revelation') seen.clear();
+    else if (prevPhase !== 'revelation') v.board.forEach((pal, p) => pal.forEach((x) => { if (x.card) seen.add(`${p}:${x.rank}:${x.player}`); })); // déjà ouvertes : pas d'animation
+    prevPhase = v.phase;
+    if (v.hintsLeft <= 0) faceUp = false;
     if (v.phase !== 'pose') { selected = null; faceUp = false; }
     if (selected !== null && selected >= v.hand.length) selected = null;
     if (pv.result !== undefined) {
@@ -224,7 +232,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       : v.phase === 'bivouac' ? renderBivouac(v, me)
       : v.phase === 'pose' ? renderPose(v, me, pv.active)
       : renderRevelation(v, me);
+    const key = (document.activeElement as HTMLElement | null)?.dataset?.focus;
     main.replaceChildren(...nodes);
+    if (key) main.querySelector<HTMLElement>(`[data-focus="${key}"]`)?.focus(); // le focus survit au rendu
   }
 
   client.onView((pv) => { last = pv; render(pv); });
