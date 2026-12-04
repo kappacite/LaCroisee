@@ -1,0 +1,12 @@
+{
+  "id": "caravane",
+  "name": "Caravane",
+  "version": "1.0.0",
+  "engineApi": "^1.0.0",
+  "players": { "min": 2, "max": 5 },
+  "durationMinutes": 30,
+  "description": "Jeu de plis coopératif : livrez chacun vos marchandises en remportant les bons plis, en ne vous parlant qu'à la lueur des lanternes.",
+  "tags": ["cooperatif", "cartes", "plis"],
+  "entry": { "rules": "server/rules.js", "ui": "client/index.html" },
+  "thumbnail": "thumbnail.svg"
+}
