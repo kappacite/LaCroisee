@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom, seedToRngState } from '@webgames/sdk';
-import { cardName, deal, deck, playFromPiles, playable, sameCard, settleTrick, trickWinner, visible } from './core.ts';
+import { cardName, deal, deck, lanternAllowed, lanternOptions, passTargets, playFromPiles, playable, sameCard, settleTrick, trickWinner, visible } from './core.ts';
 import type { Card, Contract, Outcome, Play, Seat, Suit, Table, Trick } from './core.ts';
-import type { Rule, Token } from './missions.ts';
+import type { Mission, Rule, Token } from './missions.ts';
 
 const c = (s: Suit, v: number): Card => ({ s, v });
 const p = (...cs: [Suit, number][]): Play[] => cs.map(([s, v], i) => ({ seat: String(i), card: c(s, v) }));
@@ -221,5 +221,34 @@ describe('caravane fin de pli', () => {
       totalTricks: 5, souffrant: null, porteur: null };
     const out = settleTrick(t, { n: 0, contracts: 1, tokens: [], rules: [] }, (s) => `M. ${s}`);
     expect(reason(out)).toBe('M. Malo a remporté Thé 5, promis à M. Anouk.');
+  });
+});
+
+describe('lanterne', () => {
+  const hand = [c('safran', 4), c('safran', 8), c('indigo', 7), c('the', 3), c('sel', 9), c('etoile', 3)];
+  it('options', () => {
+    expect(lanternOptions(hand, hand[0]!)).toEqual(['bas']);
+    expect(lanternOptions(hand, hand[1]!)).toEqual(['haut']);
+    expect(lanternOptions(hand, hand[2]!)).toEqual(['milieu']);
+    expect(lanternOptions(hand, hand[5]!)).toEqual([]);
+    expect(lanternOptions(hand, c('sel', 1))).toEqual([]);
+    const h3 = [c('sel', 1), c('sel', 5), c('sel', 9)];
+    expect(lanternOptions(h3, h3[1]!)).toEqual([]);
+  });
+  it('silenceAvant 3', () => {
+    const m = { n: 0, contracts: 1, tokens: [], rules: [{ k: 'silenceAvant', n: 3 }] } as Mission;
+    expect(lanternAllowed(m, 0)).toBe(false);
+    expect(lanternAllowed(m, 1)).toBe(false);
+    expect(lanternAllowed(m, 2)).toBe(true);
+    expect(lanternAllowed({ ...m, rules: [] }, 0)).toBe(true);
+  });
+  it('passTargets', () => {
+    expect(passTargets(['a', 'b'], 'gauche')).toEqual({ a: 'b', b: 'a' });
+    expect(passTargets(['a', 'b'], 'droite')).toEqual({ a: 'b', b: 'a' });
+    expect(passTargets(['a', 'b', 'c'], 'gauche')).toEqual({ a: 'b', b: 'c', c: 'a' });
+    expect(passTargets(['a', 'b', 'c'], 'droite')).toEqual({ a: 'c', b: 'a', c: 'b' });
+    const five = ids(5);
+    expect(passTargets(five, 'gauche')['4']).toBe('0');
+    expect(passTargets(five, 'droite')['0']).toBe('4');
   });
 });

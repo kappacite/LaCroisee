@@ -157,3 +157,27 @@ export function settleTrick(
   // (6)
   return last ? fail('Plis épuisés.') : { status: 'continue' };
 }
+
+export type LanternPos = 'haut' | 'milieu' | 'bas';
+export interface Lantern { card: Card; pos: LanternPos | null } // pos null = vent de sable
+
+export function lanternOptions(hand: Card[], card: Card): LanternPos[] {
+  if (card.s === 'etoile' || !hand.some((x) => sameCard(x, card))) return [];
+  const vs = hand.filter((x) => x.s === card.s).map((x) => x.v);
+  if (vs.length === 1) return ['milieu'];
+  const out: LanternPos[] = [];
+  if (card.v === Math.max(...vs)) out.push('haut');
+  if (card.v === Math.min(...vs)) out.push('bas');
+  return out;
+}
+
+// nextTrick = index 0-based du prochain pli ; silenceAvant n : lanterne permise dès le n-ième pli
+export function lanternAllowed(m: Mission, nextTrick: number): boolean {
+  return m.rules.every((r) => r.k !== 'silenceAvant' || nextTrick + 1 >= r.n);
+}
+
+// passTargets(seats, dir)[p] = le joueur à qui p donne sa carte ; gauche = suivant dans seats, droite = précédent
+export function passTargets(seats: PlayerId[], dir: 'gauche' | 'droite'): Record<PlayerId, PlayerId> {
+  const d = dir === 'gauche' ? 1 : seats.length - 1;
+  return Object.fromEntries(seats.map((p, i) => [p, seats[(i + d) % seats.length]!]));
+}
