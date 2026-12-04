@@ -50,7 +50,7 @@ export function roundView(s: State, player: PlayerId): View {
   let idx = 0;
   const board: PublicPlaced[][] = r.board.map((pal) =>
     pal.map((x) => {
-      const open = x.faceUp || x.player === null || x.player === player || idx < r.revealed; // le poseur se souvient de sa carte
+      const open = x.faceUp || x.player === null || idx < r.revealed; // face cachée : personne ne la voit, pas même son poseur (il doit s'en souvenir)
       if (!x.faceUp) idx++; // les cartes déjà publiques ne comptent pas comme étape
       return { player: x.player, rank: x.rank, card: open ? x.card : null, faceUp: x.faceUp };
     }),

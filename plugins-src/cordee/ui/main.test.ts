@@ -114,11 +114,10 @@ describe('ui cordée', () => {
     expect(p0).toContain('?');
     expect(p0).toContain('Lou');
     expect(p0).toContain('7●');
-    expect(p0).toContain('(cachée)');
     expect(p0).toContain('9○');
   });
 
-  it('cartes ouvertes : rang et pseudo ; « (cachée) » seulement pour ma carte face cachée', () => {
+  it('cartes ouvertes : rang et pseudo ; jamais « (cachée) »', () => {
     const { root, show } = setup();
     const board = empty();
     board[0] = [{ player: '2', rank: 1, card: { v: 5, c: 'noir' }, faceUp: true }];
@@ -130,7 +129,7 @@ describe('ui cordée', () => {
     expect(t(0)).not.toContain('(cachée)');
     expect(t(1)).toContain('#2 · Alex');
     expect(t(1)).not.toContain('(cachée)');
-    expect(t(2)).toContain('(cachée)');
+    expect(t(2)).not.toContain('(cachée)');
   });
 
   it('pose : les cartes montrées au bivouac restent visibles', () => {

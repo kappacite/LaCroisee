@@ -39,7 +39,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
 
   const rerender = () => { if (last) render(last); };
 
-  function cardEl(c: Card | null, who: string | null, rank: number, mine: boolean, flip: boolean, faceUpCard = false): HTMLElement {
+  function cardEl(c: Card | null, who: string | null, rank: number, mine: boolean, flip: boolean): HTMLElement {
     const li = el('li', 'cd-card');
     if (c === null) {
       li.classList.add('cd-card--down');
@@ -47,7 +47,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     } else {
       li.classList.add(c.c === 'noir' ? 'cd-noir' : 'cd-blanc');
       li.append(el('span', 'cd-val', cardText(c)));
-      li.append(el('span', 'cd-meta', who === null ? 'rocher' : `#${rank} · ${who}${mine && !faceUpCard ? ' (cachée)' : ''}`));
+      li.append(el('span', 'cd-meta', who === null ? 'rocher' : `#${rank} · ${who}`));
       if (flip) li.classList.add('cd-flip');
     }
     return li;
@@ -155,7 +155,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
         const key = `${p}:${x.rank}:${x.player}`;
         const flip = revel && x.card !== null && !seen.has(key);
         if (revel && x.card !== null) seen.add(key);
-        return cardEl(x.card, x.player === null ? null : client.nameOf(x.player), x.rank, x.player === me && x.card !== null, flip, x.faceUp);
+        return cardEl(x.card, x.player === null ? null : client.nameOf(x.player), x.rank, x.player === me && x.card !== null, flip);
       }));
       sec.append(cards);
       if (!revel) {

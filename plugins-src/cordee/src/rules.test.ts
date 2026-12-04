@@ -63,11 +63,10 @@ describe('rules', () => {
     expect((m.view('2').view as View).board[0]![0]!.card).toBeNull();
   });
 
-  it('le poseur voit sa propre carte face cachée', () => {
+  it('le poseur ne revoit pas sa propre carte face cachée (il doit s en souvenir)', () => {
     const m = start('1-1');
     m.act('0', 'poser', { card: 0, palier: 0, faceUp: false });
-    const mine = m.state.round!.board[0]![0]!.card;
-    expect((m.view('0').view as View).board[0]![0]).toMatchObject({ player: '0', card: mine });
+    expect((m.view('0').view as View).board[0]![0]).toMatchObject({ player: '0', card: null });
   });
 
   it('indice : la carte face visible est publique', () => {

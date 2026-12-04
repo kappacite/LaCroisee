@@ -12,7 +12,7 @@ const key = (c: Card): string => `${c.v}${c.c}`;
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
 /**
- * Bot équitable : ne lit que la vue. Monte Carlo sur les cartes non vues (ses cartes posées lui sont visibles dans la vue), les mêmes `samples` mondes pour chaque coup.
+ * Bot équitable : ne lit que la vue. Monte Carlo sur les cartes non vues (y compris ses propres cartes posées face cachée, que la vue ne montre pas), les mêmes `samples` mondes pour chaque coup.
  * `score` = part des mondes où le solveur trouve encore une victoire après le coup.
  */
 export function fairMove(view: View, sc: Scenario, players: PlayerId[], me: PlayerId, random: Random, samples: number): FairMove {
