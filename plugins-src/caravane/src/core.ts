@@ -1,4 +1,5 @@
 import type { PlayerId, Random } from '@webgames/sdk';
+import type { Mission, Rule, Token } from './missions.ts';
 
 export type Suit = 'safran' | 'indigo' | 'the' | 'sel' | 'etoile';
 export interface Card { s: Suit; v: number }
@@ -63,4 +64,96 @@ export function playFromPiles(piles: Pile[], card: Card): void {
   if (!pile) throw new Error('carte absente des piles');
   pile.top = pile.under;
   pile.under = null;
+}
+
+export interface Contract { card: Card; token: Token | null; owner: Seat | null; doneAt: number | null } // doneAt = n° de pli
+export interface Trick { leader: Seat; plays: Play[]; winner: Seat | null }
+export type Outcome = { status: 'continue' } | { status: 'win' } | { status: 'fail'; reason: string };
+export interface Table { // ce que la vérification lit ; tricks = plis terminés, le dernier vient de se finir
+  seats: Seat[]; chef: PlayerId; contracts: Contract[]; tricks: Trick[];
+  totalTricks: number; souffrant: Seat | null; porteur: Seat | null;
+}
+
+const CIRE = ['1', '2', '3', '4', '5'];
+const CUIVRE = ['›', '››', '›››', '››››'];
+
+// faute de sceau du contrat x, livré au pli i (les doneAt de ce pli sont déjà posés)
+function sealFault(x: Contract, i: number, all: Contract[]): string | null {
+  const tok = x.token;
+  if (!tok) return null;
+  const same = all.filter((y) => y !== x && y.doneAt === i);
+  if (tok === 'Ω') return all.some((y) => y.doneAt === null) || same.length ? 'Le sceau Ω n’est pas la dernière livraison.' : null;
+  const seq = CIRE.includes(tok) ? CIRE : CUIVRE;
+  const r = seq.indexOf(tok);
+  const tied = same.find((y) => y.token && seq.includes(y.token));
+  if (tied) {
+    const [a, b] = [tok, tied.token!].sort((p, q) => seq.indexOf(p) - seq.indexOf(q));
+    return `Les sceaux ${a} et ${b} sont livrés dans le même pli.`;
+  }
+  const lower = all.find((y) => y.doneAt === null && y.token && seq.indexOf(y.token) >= 0 && seq.indexOf(y.token) < r);
+  if (lower) return `Le sceau ${tok} est livré avant le sceau ${lower.token}.`;
+  // cire : position = 1 + livraisons des plis strictement antérieurs (un même pli = même position)
+  if (seq === CIRE && all.filter((y) => y.doneAt !== null && y.doneAt < i).length !== r) {
+    return `Le sceau ${tok} n’est pas la livraison n°${tok}.`;
+  }
+  return null;
+}
+
+export function settleTrick(
+  t: Table, m: Mission, name: (s: Seat) => string = (s) => (s === 'fantome' ? 'le voyageur fantôme' : s),
+): Outcome {
+  const fail = (reason: string): Outcome => ({ status: 'fail', reason });
+  const i = t.tricks.length - 1;
+  const trick = t.tricks[i]!;
+  const w = trick.winner!;
+  const inTrick = (c: Card) => trick.plays.some((p) => sameCard(p.card, c));
+  const last = i === t.totalTricks - 1;
+  const won = (s: Seat) => t.tricks.filter((x) => x.winner === s).length;
+  const chefWon = won(t.chef);
+  const remaining = t.totalTricks - 1 - i;
+  const rule = <K extends Rule['k']>(k: K) => m.rules.find((r) => r.k === k) as (Rule & { k: K }) | undefined;
+
+  // (1) livraisons
+  const here = t.contracts.filter((x) => inTrick(x.card));
+  for (const x of here) if (x.owner === w) x.doneAt = i;
+  const stolen = here.find((x) => x.owner !== w);
+  if (stolen) return fail(`${name(w)} a remporté ${cardName(stolen.card)}, promis à ${stolen.owner ? name(stolen.owner) : 'personne'}.`);
+
+  // (2) sceaux
+  for (const x of here) {
+    const f = sealFault(x, i, t.contracts);
+    if (f) return fail(f);
+  }
+
+  // (3) règles spéciales
+  const winCard = trick.plays.find((p) => p.seat === w)!.card;
+  const exact = rule('chefExactement');
+  const before = rule('aucuneLivraisonAvant');
+  const banned = rule('pasGagnant');
+  if (rule('souffrant') && w === t.souffrant) return fail(`${name(w)} est souffrant et a remporté un pli.`);
+  if (rule('chefSansRien') && w === t.chef) return fail(`Le chef ${name(t.chef)} a remporté un pli.`);
+  if (rule('chefAuPlusUn') && chefWon > 1) return fail(`Le chef ${name(t.chef)} a remporté plus d’un pli.`);
+  if (exact && chefWon > exact.n) return fail(`Le chef ${name(t.chef)} a remporté plus de ${exact.n} plis.`);
+  if (rule('premierParEtoile') && i === 0 && winCard.s !== 'etoile') {
+    return fail(`Le premier pli est remporté par ${cardName(winCard)}, pas par une étoile.`);
+  }
+  if (banned?.cards.some((c) => sameCard(c, winCard))) return fail(`Un pli est remporté par ${cardName(winCard)}.`);
+  if (before && i < before.n && here.length) return fail(`${cardName(here[0]!.card)} est apparu pendant les ${before.n} premiers plis.`);
+  if (rule('premierEtDernier') && t.porteur && w !== t.porteur && (i === 0 || last)) {
+    return fail(`${name(t.porteur)} n’a pas remporté le ${i === 0 ? 'premier' : 'dernier'} pli.`);
+  }
+
+  // (4) échec certain
+  const each = rule('chacunUnPli');
+  const empty = t.seats.filter((s) => won(s) === 0).length;
+  if (each && empty > remaining) return fail('Plus assez de plis pour que chacun en remporte un.');
+  if (exact && chefWon + remaining < exact.n) return fail(`Le chef ${name(t.chef)} ne peut plus remporter exactement ${exact.n} plis.`);
+
+  // (5) réussite
+  const ok = t.contracts.every((x) => x.doneAt !== null) && (!each || empty === 0)
+    && (!exact || chefWon === exact.n) && (!rule('premierEtDernier') || last);
+  if (ok) return { status: 'win' };
+
+  // (6)
+  return last ? fail('Plis épuisés.') : { status: 'continue' };
 }
