@@ -3,9 +3,9 @@
 import '@webgames/sdk/theme.css';
 import './style.css';
 import { connect, type GameClient } from '@webgames/sdk/client';
-import type { Need, Owned } from '../src/core.ts';
+import { matches, type Need, type Owned } from '../src/core.ts';
 import type { View } from '../src/rules.ts';
-import { FOY, GAR, REC, de, eclat, el, label, mini, nom, numeros, recrue, texte } from './art.ts';
+import { FOY, GAR, REC, de, eclat, el, feuille, label, mini, nom, numeros, recrue, texte } from './art.ts';
 
 type PV = Parameters<Parameters<GameClient<View>['onView']>[0]>[0];
 type Pl = View['players'][string];
@@ -15,9 +15,11 @@ const COL_H = 220; // hauteur d'une colonne du bosquet
 const MINI_H = 72;
 const MAX_VUES = 6; // cartes dessinées par colonne avant le compteur « +N »
 const plural = (n: number, w: string, ws = `${w}s`): string => `${n} ${n > 1 ? ws : w}`;
+/** « A », « A et B », « A, B et C ». */
+const liste = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}`);
 const EMPTY: Pl = { eclats: 0, foyers: [], recrues: [], gardiens: [], mainCount: 0 };
 
-/** Consigne de chaque besoin de choix ; Task 5 y ajoutera les panneaux de sélection de cartes. */
+/** Consigne de chaque besoin de choix. */
 const CONSIGNES: Record<Need['k'], (n: Need) => string> = {
   joueur: () => 'Choisis un joueur.',
   oui: () => 'Veux-tu utiliser cet effet ?',
@@ -73,7 +75,10 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
 
   let last: PV | null = null;
   let sel: { slot: number; card: string } | null = null; // carte de la clairière choisie pour Recruter
-  let eveil = false; // écran d'éveil ouvert (Task 5)
+  let eveil = false; // écran d'éveil ouvert
+  let garde: string | null = null; // Gardien choisi sur l'écran d'éveil
+  let sacs: number[] = []; // recrues à sacrifier (uids)
+  let picks: number[] = []; // recrues choisies pour un besoin « recrues »
   let error = '';
   let errTimer: ReturnType<typeof setTimeout> | undefined;
   const rerender = (): void => { if (last) render(last); };
@@ -248,7 +253,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     return c;
   }
 
-  /** Panneau du choix en attente (le mien). Task 5 : panneaux de sélection pour recrues, propre et gardien. */
+  /** Panneau du choix en attente (le mien) ; recrues, propre et gardien se choisissent sur un écran plein (renderCibles). */
   function renderChoix(v: View, need: Need): HTMLElement {
     const d = el('div', 'sy-choix');
     d.setAttribute('role', 'group');
@@ -260,12 +265,14 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     d.append(el('p', 'sy-choix-consigne', CONSIGNES[need.k](need)));
     if (need.k === 'joueur') {
       for (const o of need.options) {
-        const b = btn(o === 'stock' ? 'Le stock' : client.nameOf(o), 'sy-act sy-act--calme', () => choisir(o));
+        const b = btn(o === 'stock' ? 'Le stock' : `${client.nameOf(o)} · ${plural(v.players[o]?.eclats ?? 0, 'Éclat')}`, 'sy-act sy-act--calme', () => choisir(o));
         b.dataset.focus = `opt-${o}`;
         d.append(b);
       }
     } else if (need.k === 'oui') {
-      d.append(btn('Oui', 'sy-act', () => choisir(true)), btn('Non', 'sy-act sy-act--calme', () => choisir(false)));
+      d.append(btn('Oui', 'sy-act', () => choisir(true)), btn('Non, ne rien faire', 'sy-act sy-act--calme', () => choisir(false)));
+    } else if (need.k !== 'clairiere') {
+      d.append(el('p', '', 'Fais ton choix sur l’écran des cartes.'));
     }
     return d;
   }
@@ -275,7 +282,11 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const mine = v.turn === v.me;
     d.append(el('b', 'sy-tour-titre', v.winners ? 'Partie terminée' : mine ? (v.onlyActive ? 'Ton tour bonus' : 'Ton tour') : `Tour de ${client.nameOf(v.turn)}`));
     if (v.pending?.who === v.me) d.append(renderChoix(v, v.pending.need));
-    else if (mine && !v.winners) {
+    else if (v.pending) {
+      const cur = v.queue[0];
+      d.append(el('p', 'sy-attente', `${client.nameOf(v.pending.who)} choisit…`));
+      if (cur) d.append(el('p', 'sy-sous', `Effet de ${nom(cur.card)}.`));
+    } else if (mine && !v.winners) {
       const why = busy(v);
       if (v.rolled && v.dice) d.append(el('div', 'sy-fait', `✓ Lancer les dés (${v.dice[0] + v.dice[1]})`));
       else d.append(action('Lancer les dés', 'sy-act', why, () => client.act('lancer', {}), 'lancer'));
@@ -291,7 +302,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     } else if (v.winners) {
       d.append(el('p', 'sy-attente', `Victoire de ${qui(v, v.winners[0]!)} !`));
     } else {
-      d.append(el('p', 'sy-attente', v.pending ? `En attente du choix de ${client.nameOf(v.pending.who)}…` : `${client.nameOf(v.turn)} joue…`));
+      d.append(el('p', 'sy-attente', `${client.nameOf(v.turn)} joue…`));
     }
     const lignes = el('div', 'sy-lignes');
     lignes.setAttribute('role', 'log');
@@ -302,14 +313,145 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     return d;
   }
 
-  /** Écran d'éveil : Task 5. Place réservée pour qu'Éveiller ne casse pas la partie. */
-  function renderEveil(): HTMLElement {
-    const d = el('div', 'sy-eveil-ecran');
+  /** Écran plein cadre (au-dessus de tout le plateau) : barre de titre, puis le contenu. */
+  function plein(cls: string, aria: string, sous: string): HTMLElement {
+    const d = el('div', `sy-plein ${cls}`);
     d.setAttribute('role', 'dialog');
-    d.setAttribute('aria-label', 'Éveiller un Gardien');
-    const fermer = btn('Retour', 'sy-act sy-act--calme', () => { eveil = false; rerender(); });
-    fermer.dataset.focus = 'eveil-retour';
-    d.append(el('b', 'sy-choix-titre', 'Éveiller un Gardien'), fermer);
+    d.setAttribute('aria-modal', 'true');
+    d.setAttribute('aria-label', aria);
+    const bar = el('div', 'sy-bar');
+    bar.append(el('span', 'sy-logo', 'Sylve'), el('span', 'sy-qui', sous));
+    d.append(bar);
+    return d;
+  }
+  /** Pied d'un écran plein : résumé, sous-titre, boutons. */
+  function pied(titre: string, sous: string, ...bs: HTMLElement[]): HTMLElement {
+    const p = el('div', 'sy-pied');
+    const t = el('div', 'sy-pied-txt');
+    t.append(el('b', '', titre), el('span', '', sous));
+    p.append(t, ...bs);
+    return p;
+  }
+  /** Carte cliquable (recrue ou Gardien en jeu), marquée quand elle est choisie. */
+  function tuile(c: Owned, on: boolean, tag: string, verbe: string, onclick: () => void): HTMLButtonElement {
+    const b = btn('', `sy-tuile${on ? ' sy-tuile--on' : ''}`, onclick);
+    b.dataset.uid = String(c.uid);
+    b.dataset.focus = `uid-${c.uid}`;
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', `${verbe} ${label(c.card)}`);
+    const m = mini(c.card);
+    const r = REC[c.card];
+    if (r) m.querySelector('.sy-mband')?.prepend(el('b', 'sy-mnum', String(r.n)));
+    b.append(m);
+    if (on) b.append(el('span', 'sy-tuile-tag', tag));
+    return b;
+  }
+  /** Grille de tuiles (7×4 à 96 px dans l’écran d’éveil) ; resserrée au-delà de 28 cartes pour rester visible sans défilement. */
+  // ponytail: 9×6 = 54 cartes en mode serré ; au-delà, prévoir une pagination.
+  const tuiles = (n: number): HTMLElement => el('div', n > 28 ? 'sy-tuiles sy-tuiles--serre' : 'sy-tuiles');
+
+  /** Écran d'éveil (maquette SylveInvoquer) : Gardien de la main, puis exactement sacrificeCost recrues. */
+  function renderEveil(v: View): HTMLElement {
+    const me = v.players[v.me] ?? EMPTY;
+    const cost = v.sacrificeCost;
+    const d = plein('sy-eveil-ecran', 'Éveiller un Gardien', `${v.onlyActive ? 'Ton tour bonus' : 'Ton tour'} · Éveiller un Gardien`);
+    const corps = el('div', 'sy-plein-corps');
+    const g = el('div', 'sy-eveil-g');
+    const rang = el('div', 'sy-eveil-rang');
+    for (const id of v.main) {
+      const n = GAR[id]?.n;
+      const b = btn('', `sy-gcarte${garde === id ? ' sy-gcarte--on' : ''}`, () => { garde = id; rerender(); });
+      b.dataset.gardien = id;
+      b.dataset.focus = `g-${id}`;
+      b.setAttribute('aria-pressed', String(garde === id));
+      b.setAttribute('aria-label', `Éveiller ${label(id)}`);
+      b.append(el('span', n ? 'sy-gpill' : 'sy-gpill sy-gpill--aura', n ? String(n) : 'Aura'), feuille(52), el('b', '', nom(id)),
+        el('span', '', `${n ? `Gardien actif · sur ton lancer de ${n}` : 'Gardien passif'} · ${texte(id)}`));
+      rang.append(b);
+    }
+    g.append(el('b', 'sy-h', '1. Quel Gardien éveiller ?'), rang);
+    const s = el('div', 'sy-eveil-s');
+    const grille = tuiles(me.recrues.length);
+    for (const c of me.recrues) {
+      const on = sacs.includes(c.uid);
+      grille.append(tuile(c, on, REC[c.card]?.type === 'apprenti' ? 'Sacrifié' : 'Sacrifiée', on ? 'Garder' : 'Sacrifier', () => {
+        sacs = on ? sacs.filter((u) => u !== c.uid) : [...sacs, c.uid];
+        rerender();
+      }));
+    }
+    s.append(el('b', 'sy-h', `2. Sacrifie ${plural(cost, 'recrue')}`),
+      el('span', 'sy-sous', `${sacs.length} sur ${cost} choisie${sacs.length > 1 ? 's' : ''}. N’importe quelle combinaison ; ton Foyer ne peut jamais être sacrifié.`), grille);
+    corps.append(g, s);
+    const why = !garde ? 'Choisis le Gardien à éveiller.'
+      : sacs.length !== cost ? `Choisis exactement ${plural(cost, 'recrue')} à sacrifier (${sacs.length} choisie${sacs.length > 1 ? 's' : ''}).` : null;
+    const noms = sacs.map((u) => nom(me.recrues.find((c) => c.uid === u)?.card ?? ''));
+    const gs = me.gardiens.length + 1;
+    const ok = action('Éveiller', 'sy-act sy-act--grand', why, () => client.act('eveiller', { gardien: garde, sacrifices: sacs }), 'eveil-ok');
+    const annuler = btn('Annuler', 'sy-act sy-act--calme sy-act--grand', () => { eveil = false; rerender(); });
+    annuler.dataset.focus = 'eveil-retour';
+    d.append(corps, pied(`Sacrifier ${noms.length ? liste(noms) : '…'} pour éveiller ${garde ? nom(garde) : '…'}`,
+      why ?? `Tu auras ${gs} Gardien${gs > 1 ? 's' : ''} éveillé${gs > 1 ? 's' : ''} sur 3, et ${me.eclats} Éclats sur 10.`, ok, annuler));
+    return d;
+  }
+
+  /** Choix de cartes demandé par un effet : recrues adverses (1 à n), une de mes recrues, ou un Gardien éveillé. */
+  function renderCibles(v: View, need: Extract<Need, { k: 'recrues' | 'propre' | 'gardien' }>): HTMLElement {
+    const cur = v.queue[0];
+    const titre = cur ? nom(cur.card) : 'Choix';
+    const d = plein('sy-cibles', `${titre} : ${CONSIGNES[need.k](need)}`, `${titre} · ton choix`);
+    const corps = el('div', 'sy-plein-corps sy-cibles-corps');
+    const tete = el('div', 'sy-cibles-tete');
+    tete.append(el('b', 'sy-h', titre));
+    if (cur) tete.append(el('span', 'sy-sous', texte(cur.card)));
+    tete.append(el('span', 'sy-choix-consigne', CONSIGNES[need.k](need)));
+    const groupes: [string, Owned[]][] = need.k === 'propre'
+      ? [[v.me, (v.players[v.me] ?? EMPTY).recrues.filter((c) => matches(c.card, need.what))]]
+      : need.of.map((p) => [p, (v.players[p] ?? EMPTY)[need.k === 'gardien' ? 'gardiens' : 'recrues']]);
+    const zone = tuiles(groupes.reduce((n, [, cs]) => n + cs.length, 0));
+    for (const [p, cs] of groupes) {
+      const gr = el('div', 'sy-groupe');
+      gr.append(el('b', 'sy-groupe-nom', p === v.me ? 'Tes recrues' : client.nameOf(p)));
+      for (const c of cs) {
+        const on = picks.includes(c.uid);
+        gr.append(need.k === 'recrues'
+          ? tuile(c, on, 'Choisie', on ? 'Retirer' : 'Choisir', () => { picks = on ? picks.filter((u) => u !== c.uid) : [...picks, c.uid]; rerender(); })
+          : tuile(c, false, '', 'Choisir', () => choisir(c.uid)));
+      }
+      zone.append(gr);
+    }
+    corps.append(tete, zone);
+    d.append(corps);
+    if (need.k === 'recrues') {
+      const noms = picks.map((u) => nom(groupes.flatMap(([, cs]) => cs).find((c) => c.uid === u)?.card ?? ''));
+      const why = picks.length < 1 ? 'Choisis au moins une recrue.' : picks.length > need.n ? `Pas plus de ${plural(need.n, 'recrue')}.` : null;
+      d.append(pied(noms.length ? `Ton choix : ${liste(noms)}` : 'Aucune recrue choisie', why ?? `De 1 à ${plural(need.n, 'recrue')}.`,
+        action('Valider', 'sy-act sy-act--grand', why, () => choisir(picks), 'cibles-ok')));
+    }
+    return d;
+  }
+
+  /** Fin de partie : vainqueur par pseudo, puis Gardiens éveillés et Éclats de chacun. */
+  function renderFin(v: View, w: string): HTMLElement {
+    const d = el('div', 'sy-plein sy-fin');
+    d.setAttribute('role', 'dialog');
+    d.setAttribute('aria-label', 'Fin de la partie');
+    const boite = el('div', 'sy-fin-boite');
+    boite.append(feuille(56), el('b', 'sy-fin-titre', `Victoire de ${client.nameOf(w)} !`), el('span', 'sy-sous', '3 Gardiens éveillés et 10 Éclats.'));
+    const ol = el('ol');
+    for (const p of [w, ...v.seats.filter((x) => x !== w)]) {
+      const pl = v.players[p] ?? EMPTY;
+      const li = el('li', p === w ? 'sy-gagnant' : '');
+      const t = el('div', 'sy-fin-tete');
+      const e = el('span', 'sy-ecl', plural(pl.eclats, 'Éclat'));
+      e.prepend(eclat(16));
+      t.append(el('b', '', p === v.me ? `${client.nameOf(p)} (toi)` : client.nameOf(p)), e);
+      const gs = el('div', 'sy-fin-g');
+      gs.append(...(pl.gardiens.length ? pl.gardiens.map((c) => chip(c.card, true)) : [el('span', 'sy-sous', 'Aucun Gardien éveillé')]));
+      li.append(t, gs);
+      ol.append(li);
+    }
+    boite.append(ol);
+    d.append(boite);
     return d;
   }
 
@@ -318,6 +460,12 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     if (sel && v.clairiere[sel.slot] !== sel.card) sel = null;
     if (whyRecruit(v)) sel = null;
     if (whyAwaken(v)) eveil = false;
+    if (!eveil) { garde = null; sacs = []; }
+    if (garde && !v.main.includes(garde)) garde = null;
+    sacs = sacs.filter((u) => (v.players[v.me] ?? EMPTY).recrues.some((c) => c.uid === u));
+    const need = v.pending?.who === v.me ? v.pending.need : null;
+    if (need?.k !== 'recrues') picks = [];
+    else picks = picks.filter((u) => need.of.some((p) => (v.players[p] ?? EMPTY).recrues.some((c) => c.uid === u)));
     const total = v.dice ? v.dice[0] + v.dice[1] : null;
     const active = document.activeElement as HTMLElement | null;
     const fk = active && stage.contains(active) ? active.dataset?.focus : undefined;
@@ -331,7 +479,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const i = v.seats.indexOf(v.me);
     for (const p of [...v.seats.slice(i + 1), ...v.seats.slice(0, Math.max(i, 0))]) advs.append(renderAdv(v, p, total));
     page.append(bar, advs, renderClairiere(v), renderDes(v), renderBosquet(v, total), renderTour(v));
-    if (eveil) page.append(renderEveil());
+    if (v.winners?.[0] !== undefined) page.append(renderFin(v, v.winners[0]));
+    else if (need && (need.k === 'recrues' || need.k === 'propre' || need.k === 'gardien')) page.append(renderCibles(v, need));
+    else if (eveil) page.append(renderEveil(v));
     if (error) {
       const a = el('div', 'wg-toast sy-toast', error);
       a.setAttribute('role', 'alert');

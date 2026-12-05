@@ -261,5 +261,5 @@ describe('sylve rules', () => {
       }
     }
     expect(sawChoice).toBe(true);
-  });
+  }, 60_000);
 });

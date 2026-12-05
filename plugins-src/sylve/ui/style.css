@@ -95,7 +95,46 @@ body { margin: 0; background: #17211A; overflow: clip; }
 .sy-choix .sy-act { min-height: 42px; }
 .sy-choix-titre { font-family: var(--titre); font-size: 20px; font-weight: 800; }
 
-.sy-eveil-ecran { position: absolute; left: 60px; right: 60px; top: 84px; bottom: 40px; z-index: 10; padding: 24px; border-radius: 18px; background: rgba(18,26,20,.95); border: 1px solid rgba(242,184,75,.4); display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+/* Écrans pleins (éveil, cartes à choisir, fin) : couvrent toute la scène, rien de positionné au-dessus sauf le toast */
+.sy-plein { position: absolute; inset: 0; z-index: 10; overflow: clip; background: radial-gradient(ellipse at 50% 40%, #2C4430 0%, #16201A 60%, #0E140F 100%); }
+.sy-plein-corps { position: absolute; left: 60px; right: 60px; top: 74px; bottom: 196px; display: flex; gap: 30px; }
+.sy-h { font-family: var(--titre); font-size: 26px; font-weight: 800; }
+.sy-eveil-g { flex: none; display: flex; flex-direction: column; gap: 10px; }
+.sy-eveil-rang { display: flex; gap: 14px; }
+.sy-gcarte { width: 150px; height: 262px; box-sizing: border-box; padding: 12px 10px; border: 2px solid rgba(242,184,75,.4); border-radius: 14px; background: linear-gradient(180deg, #2E4632, #17211A); color: #EDE6D3; display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: hidden; }
+.sy-gcarte--on { border: 3px solid var(--ambre); box-shadow: 0 0 0 5px rgba(242,184,75,.3), 0 0 40px rgba(242,184,75,.35); }
+.sy-gcarte b { font-family: var(--titre); font-size: 17px; text-align: center; }
+.sy-gcarte > span:last-child { font-size: 11.5px; line-height: 1.35; text-align: center; }
+.sy-gpill { align-self: flex-start; padding: 2px 9px; border-radius: 999px; background: var(--ambre); color: #2A2418; font-family: var(--titre); font-weight: 800; font-size: 17px; }
+.sy-gpill--aura { background: #CFE0B8; color: #1F2E22; font-family: Figtree, sans-serif; font-size: 13px; }
+.sy-eveil-s { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.sy-tuiles { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; --tw: 96px; --th: 76px; }
+.sy-tuiles--serre { gap: 8px; --tw: 72px; --th: 56px; }
+.sy-tuile { position: relative; flex: none; width: var(--tw); height: var(--th); padding: 0; border: 3px solid transparent; border-radius: 10px; background: none; overflow: hidden; }
+.sy-tuile .sy-mini { position: relative; height: 100%; box-shadow: none; }
+.sy-tuile--on { border-color: #E0663B; }
+.sy-tuile-tag { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px; background: #E0663B; color: #FFF; font-size: 11px; font-weight: 800; text-align: center; }
+.sy-mnum { font-family: var(--titre); font-size: 12px; }
+.sy-cibles-corps { flex-direction: column; gap: 14px; }
+.sy-cibles-tete { display: flex; flex-direction: column; gap: 4px; }
+.sy-cibles-tete .sy-choix-consigne { color: var(--ambre); font-weight: 700; font-size: 15px; }
+.sy-cibles .sy-tuiles { gap: 16px; }
+.sy-groupe { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(18,26,20,.65); border: 1px solid rgba(242,184,75,.25); max-width: 100%; box-sizing: border-box; }
+.sy-groupe-nom { flex-basis: 100%; font-size: 14px; color: #CFE0B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sy-pied { position: absolute; left: 60px; right: 60px; bottom: 40px; height: 140px; box-sizing: border-box; padding: 20px 26px; border-radius: 18px; background: rgba(18,26,20,.8); border: 1px solid rgba(242,184,75,.4); display: flex; align-items: center; gap: 26px; }
+.sy-pied-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.sy-pied-txt b { font-family: var(--titre); font-size: 22px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sy-pied-txt span { font-size: 15px; color: #CFE0B8; }
+.sy-act--grand { min-height: 60px; padding: 0 26px; font-size: 18px; text-align: center; }
+.sy-fin { display: flex; align-items: center; justify-content: center; }
+.sy-fin-boite { width: 640px; box-sizing: border-box; padding: 26px 32px; border-radius: 18px; background: #17211A; border: 2px solid var(--ambre); box-shadow: 0 30px 80px rgba(0,0,0,.7); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.sy-fin-titre { font-family: var(--titre); font-size: 32px; font-weight: 800; color: var(--ambre); text-align: center; }
+.sy-fin ol { align-self: stretch; margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.sy-fin li { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 12px; background: rgba(239,230,207,.07); }
+.sy-fin li.sy-gagnant { background: rgba(242,184,75,.15); border: 2px solid var(--ambre); }
+.sy-fin-tete { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; }
+.sy-fin-tete b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sy-fin-g { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .sy .sy-toast { position: absolute; inset-inline: auto; margin: 0; width: auto; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20; max-width: 640px; padding: 10px 14px; border-radius: 10px; background: #EFE6CF; color: #2A2418; font-size: 14px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 /* 4 adversaires : fiches resserrées pour tenir au-dessus du bosquet */

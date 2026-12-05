@@ -28,7 +28,7 @@ const ecl = (n: number) => `${n} Éclat${n > 1 ? 's' : ''}`;
 const order = (t: Table, p: PlayerId) => { const i = t.seats.indexOf(p); return [...t.seats.slice(i), ...t.seats.slice(0, i)]; };
 const others = (t: Table, p: PlayerId) => order(t, p).slice(1);
 export const hasAura = (t: Table, p: PlayerId, a: Aura): boolean => t.p[p]!.gardiens.some((g) => GAR[g.card]!.aura === a);
-const matches = (id: string, what: What) => {
+export const matches = (id: string, what: What) => {
   const r = REC[id]!;
   return what === 'recrue' || (what === 'humain' ? r.type !== 'bete' : r.type === what || r.aff === what);
 };

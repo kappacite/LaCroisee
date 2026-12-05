@@ -129,4 +129,81 @@ describe('ui sylve', () => {
     click(button(root, '<img src=x>')!);
     expect(client.act).toHaveBeenCalledWith('choisir', { choice: 'b' });
   });
+
+  it('éveil : il faut exactement le nombre requis de recrues ; Éveiller envoie eveiller {gardien, sacrifices}', () => {
+    const { root, client, show } = setup();
+    const rec = own('chapardeuse', 'rodeur', 'herisson', 'renarde-fidele');
+    const v = view({ rolled: true, dice: [3, 4], sacrificeCost: 2, players: { a: pl({ recrues: rec }), b: pl(), c: pl() } });
+    show(v);
+    click(button(root, 'Éveiller un Gardien')!);
+    const dlg = () => root.querySelector<HTMLElement>('[role="dialog"]')!;
+    const ok = () => [...dlg().querySelectorAll('button')].find((b) => b.textContent === 'Éveiller')!;
+    expect(dlg().textContent).toContain('Sacrifie 2 recrues');
+    click(dlg().querySelector('[data-gardien="grand-cerf"]')!);
+    click(dlg().querySelector(`[data-uid="${rec[0]!.uid}"]`)!);
+    expect(ok().disabled).toBe(true);
+    expect(ok().title).toContain('exactement 2 recrues');
+    click(dlg().querySelector(`[data-uid="${rec[1]!.uid}"]`)!);
+    expect(ok().disabled).toBe(false);
+    expect(dlg().textContent).toContain('Sacrifier Chapardeuse et Rôdeur pour éveiller Grand cerf');
+    click(dlg().querySelector(`[data-uid="${rec[2]!.uid}"]`)!);
+    expect(ok().disabled).toBe(true); // 3 au lieu de 2
+    click(dlg().querySelector(`[data-uid="${rec[2]!.uid}"]`)!);
+    click(ok());
+    expect(client.act).toHaveBeenCalledWith('eveiller', { gardien: 'grand-cerf', sacrifices: [rec[0]!.uid, rec[1]!.uid] });
+  });
+
+  it('choix de vol : joueurs à 0 Éclat absents, stock présent ; clic envoie choisir', () => {
+    const { root, client, show } = setup();
+    const w = { owner: 'a', uid: 5, card: 'chapardeuse' };
+    show(view({ rolled: true, dice: [3, 4], queue: [w], players: { a: pl(), b: pl({ eclats: 0 }), c: pl({ eclats: 4 }) }, pending: { who: 'a', need: { k: 'joueur', options: ['c', 'stock'] } } }));
+    const choix = root.querySelector<HTMLElement>('.sy-choix')!;
+    expect(choix.textContent).not.toContain('<img src=x>');
+    expect(button(choix, 'Le stock')).toBeDefined();
+    const ines = button(choix, 'Inès')!;
+    expect(ines.textContent).toContain('4 Éclats');
+    click(ines);
+    expect(client.act).toHaveBeenCalledWith('choisir', { choice: 'c' });
+  });
+
+  it('défausse adverse : sélection de 1 à n recrues puis Valider envoie choisir [uids]', () => {
+    const { root, client, show } = setup();
+    const rb = own('chapardeuse', 'rodeur'), rc = own('herisson');
+    const w = { owner: 'a', uid: 5, card: 'hibou-querelleur' };
+    show(view({ rolled: true, dice: [5, 5], queue: [w], players: { a: pl(), b: pl({ recrues: rb }), c: pl({ recrues: rc }) }, pending: { who: 'a', need: { k: 'recrues', of: ['b', 'c'], n: 2 } } }));
+    const dlg = () => root.querySelector<HTMLElement>('[role="dialog"]')!;
+    const ok = () => button(dlg(), 'Valider')!;
+    expect(dlg().textContent).toContain('Inès');
+    expect(ok().disabled).toBe(true);
+    click(dlg().querySelector(`[data-uid="${rb[1]!.uid}"]`)!);
+    click(dlg().querySelector(`[data-uid="${rc[0]!.uid}"]`)!);
+    click(ok());
+    expect(client.act).toHaveBeenCalledWith('choisir', { choice: [rb[1]!.uid, rc[0]!.uid] });
+  });
+
+  it('attente d un autre joueur : bandeau « X choisit… »', () => {
+    const { root, show } = setup();
+    const w = { owner: 'b', uid: 5, card: 'chapardeuse' };
+    show(view({ rolled: true, dice: [3, 4], queue: [w], pending: { who: 'b', need: { k: 'joueur', options: ['a', 'stock'] } } }, { active: ['b'] }));
+    expect(root.querySelector('.sy-attente')!.textContent).toContain('<img src=x> choisit…');
+    expect(root.querySelector('.sy-choix')).toBeNull();
+  });
+
+  it('fin : vainqueur affiché par pseudo', () => {
+    const { root, show } = setup();
+    const c = pl({ eclats: 11, gardiens: own('grand-cerf', 'saule-pleureur', 'chene-ancien') });
+    show(view({ winners: ['c'], players: { a: pl(), b: pl(), c } }));
+    const fin = root.querySelector<HTMLElement>('.sy-fin')!;
+    expect(fin.textContent).toContain('Victoire de Inès');
+    expect(fin.textContent).toContain('Saule pleureur');
+    expect(fin.textContent).toContain('11 Éclats');
+    expect(fin.textContent).toContain('<img src=x>');
+  });
+
+  it('chronique en aria-live', () => {
+    const { root, show } = setup();
+    show(view({ log: ['@{c} recrute Rôdeur.'] }));
+    const log = root.querySelector('[aria-live="polite"]')!;
+    expect(log.textContent).toContain('Inès recrute Rôdeur.');
+  });
 });

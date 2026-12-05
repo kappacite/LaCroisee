@@ -55,6 +55,7 @@ const ECLAT = '<path d="M20 3 L33 14 L27 36 H13 L7 14 Z" fill="#F2B84B" stroke="
 export const eclat = (size: number): SVGSVGElement => svg('0 0 40 40', ECLAT, size);
 const FLAMME = '<path d="M30 8 C22 20 20 28 24 36 C26 30 30 28 30 28 C30 28 34 30 36 36 C40 28 38 20 30 8 Z" fill="#F2B84B"/><path d="M8 48 H52 M14 42 L46 50 M46 42 L14 50" stroke="#C98A3A" stroke-width="3" stroke-linecap="round"/>';
 const FEUILLE = '<path d="M35 4 C20 18 14 30 14 40 C14 52 24 60 35 60 C46 60 56 52 56 40 C56 30 50 18 35 4 Z" fill="none" stroke="#F2B84B" stroke-width="3"/><path d="M35 22 V54 M35 34 L26 28 M35 42 L44 36" stroke="#CFE0B8" stroke-width="3" stroke-linecap="round"/>';
+export const feuille = (size: number): SVGSVGElement => svg('0 0 70 64', FEUILLE, size);
 
 export const AURAS: Record<Aura, string> = {
   sourceClaire: 'les autres ne peuvent ni te voler ni te faire défausser',
