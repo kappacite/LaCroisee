@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90"><rect x="10" y="10" width="70" height="70" fill="none" stroke="#333" stroke-width="3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90" role="img" aria-label="Deux masques et un chandelier sur un fond de velours">
+  <defs>
+    <radialGradient id="v" cx="50%" cy="0%" r="100%"><stop offset="0" stop-color="#5A1628"/><stop offset="1" stop-color="#2A0E17"/></radialGradient>
+    <radialGradient id="l"><stop offset="0" stop-color="#F6DD99" stop-opacity=".9"/><stop offset="1" stop-color="#D9B45B" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="90" height="90" fill="url(#v)"/>
+  <circle cx="45" cy="26" r="16" fill="url(#l)"/>
+  <path d="M45 14 C47 18 48 20 45 24 C42 20 43 18 45 14 Z" fill="#F6DD99"/>
+  <path d="M45 24 V62 M32 38 Q32 48 45 48 Q58 48 58 38 M32 38 V32 M58 38 V32 M38 62 H52 M34 68 H56" fill="none" stroke="#D9B45B" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="32" cy="29" r="1.6" fill="#F6DD99"/><circle cx="58" cy="29" r="1.6" fill="#F6DD99"/>
+  <g transform="translate(6 56) rotate(-12)"><path d="M0 4 C6 0 12 2 16 6 C20 2 26 0 32 4 C32 14 26 20 20 17 C18 16 17 14 16 13 C15 14 14 16 12 17 C6 20 0 14 0 4 Z" fill="#2F8F72" stroke="#D9B45B" stroke-width="1.5"/><ellipse cx="9" cy="9" rx="3.2" ry="2.2" fill="#14251F"/><ellipse cx="23" cy="9" rx="3.2" ry="2.2" fill="#14251F"/></g>
+  <g transform="translate(52 58) rotate(10)"><path d="M0 4 C6 0 12 2 16 6 C20 2 26 0 32 4 C32 14 26 20 20 17 C18 16 17 14 16 13 C15 14 14 16 12 17 C6 20 0 14 0 4 Z" fill="#C23B4A" stroke="#D9B45B" stroke-width="1.5"/><ellipse cx="9" cy="9" rx="3.2" ry="2.2" fill="#14251F"/><ellipse cx="23" cy="9" rx="3.2" ry="2.2" fill="#14251F"/></g>
+</svg>

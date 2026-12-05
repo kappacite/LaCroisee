@@ -114,4 +114,67 @@ describe('ui masques', () => {
     fail('Tu ne peux pas poser ici.');
     expect(root.querySelector('.wg-toast[role="alert"]')!.textContent).toBe('Tu ne peux pas poser ici.');
   });
+
+  const res = (over: Partial<View> = {}) => view({ phase: 'resolution', placer: null, whereOptions: [], ...over });
+
+  it('mon invité masqué en cours : Démasquer envoie masque {garder:false}, Laisser masqué {garder:true}', () => {
+    const { root, client, show } = setup();
+    show(res({ current: 0, waiting: { who: 'a', k: 'masque' }, cortege: [pile(0, { owner: 'a', p: 'complot', favor: 2 })] }));
+    expect(root.querySelector('.mq-decision')!.textContent).toContain('Ton Complot, masqué');
+    expect(root.querySelector('.mq-decision')!.textContent).toContain('gain annoncé : 4');
+    expect(root.querySelector('.mq-main')).toBeNull(); // la main ne recouvre pas le panneau
+    click(button(root, 'Démasquer')!);
+    expect(client.act).toHaveBeenCalledWith('masque', { garder: false });
+    click(button(root, 'Laisser masqué')!);
+    expect(client.act).toHaveBeenCalledWith('masque', { garder: true });
+  });
+
+  it('choix de cible : seules les options sont cliquables ; clic envoie cible {choice}', () => {
+    const { root, client, show } = setup();
+    show(res({ current: 1, waiting: { who: 'a', k: 'cible' }, options: [{ target: 0 }, { target: 2 }],
+      cortege: [pile(1), pile(0, { owner: 'a', p: 'duelliste', masked: false }), pile(2)] }));
+    expect(root.querySelectorAll('button.mq-pile').length).toBe(2);
+    click(root.querySelector('[data-focus="pile-2"]')!);
+    expect(client.act).toHaveBeenCalledWith('cible', { choice: { target: 2 } });
+  });
+
+  it('Décret : choisir la carte puis l emplacement', () => {
+    const { root, client, show } = setup();
+    show(res({ current: 0, waiting: { who: 'a', k: 'cible' }, cortege: [pile(0, { owner: 'a', p: 'decret', masked: false }), pile(1), pile(2)],
+      options: [{ target: 1, to: 0 }, { target: 1, to: 1 }, { target: 1, to: 2 }, { target: 2, to: 0 }, { target: 2, to: 1 }, { target: 2, to: 2 }] }));
+    click(root.querySelector('[data-focus="pile-2"]')!);
+    expect(client.act).not.toHaveBeenCalled();
+    click(root.querySelector('[data-focus="to-1"]')!);
+    expect(client.act).toHaveBeenCalledWith('cible', { choice: { target: 2, to: 1 } });
+  });
+
+  it('Comédien : copie d abord, puis la cible', () => {
+    const { root, client, show } = setup();
+    show(res({ current: 1, waiting: { who: 'a', k: 'cible' }, cortege: [pile(1), pile(0, { owner: 'a', p: 'comedien', masked: false }), pile(2)],
+      options: [{ copy: 0, target: 2 }, { copy: 2, target: 0 }] }));
+    click(root.querySelector('[data-focus="pile-0"]')!);
+    expect(client.act).toHaveBeenCalledWith('cible', { choice: { copy: 0, target: 2 } });
+  });
+
+  it('les autres voient « X décide… »', () => {
+    const { root, show } = setup();
+    show(res({ current: 0, waiting: { who: 'b', k: 'cible' }, cortege: [pile(1)] }, { active: ['b'] }));
+    expect(root.querySelector('.mq-aide')!.textContent).toBe('<img src=x> décide…');
+  });
+
+  it('fin : classement avec les pseudos', () => {
+    const { root, show } = setup();
+    show(view({ phase: 'fin', waiting: null, whereOptions: [], scores: { a: 3, b: 7, c: 3 }, winners: ['b'] }));
+    const lignes = [...root.querySelectorAll('.mq-fin li')].map((l) => l.textContent);
+    expect(lignes[0]).toContain('<img src=x>');
+    expect(lignes[0]).toContain('7');
+    expect(root.querySelector('.mq-fin')!.textContent).toContain('égalité');
+    expect(root.querySelector('img')).toBeNull();
+  });
+
+  it('gazette en aria-live', () => {
+    const { root, show } = setup();
+    show(view());
+    expect(root.querySelector('.mq-gazette [aria-live="polite"]')).not.toBeNull();
+  });
 });

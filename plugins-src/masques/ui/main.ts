@@ -3,7 +3,7 @@
 import '@webgames/sdk/theme.css';
 import './style.css';
 import { connect, type GameClient } from '@webgames/sdk/client';
-import { HOUSES, PERSOS, type Invite, type Where } from '../src/core.ts';
+import { HOUSES, PERSOS, type Choice, type Invite, type Where } from '../src/core.ts';
 import type { View } from '../src/rules.ts';
 import { dos, el, face, jeton, maison } from './art.ts';
 
@@ -14,6 +14,15 @@ const ROUNDS = 6;
 const PHASES = { placement: 'Placement', resolution: 'Résolution', fin: 'Fin du bal' };
 const plural = (n: number, w: string): string => `${n} ${w}${n > 1 ? 's' : ''}`;
 const whereKey = (w: Where): string => (w.k === 'pile' ? `pile-${w.i}` : w.k);
+
+/** Choix de cible en cours : piles cliquables, repères d'insertion (Décret), pile retirée de la rangée, consigne. */
+interface Decision { piles: number[]; slots: number[]; removed: number; aide: string; pick(c: { pile?: number; to?: number }): void }
+type Dim = 'copy' | 'target' | 'to';
+const AIDES: Record<Dim, string> = {
+  copy: 'Choisis le voisin démasqué que ton Comédien copie.',
+  target: 'Choisis ta cible : les invités cerclés d’or.',
+  to: 'Choisis le nouvel emplacement de la carte déplacée.',
+};
 
 function btn(text: string, cls: string, onclick?: () => void): HTMLButtonElement {
   const b = el('button', cls, text);
@@ -37,6 +46,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
 
   let last: PV | null = null;
   let sel: number | null = null; // id de la carte choisie dans ma main
+  let pick: Choice = {}; // étapes déjà choisies d'une cible à plusieurs temps
   let lastCurrent: number | null = null; // pile en cours de résolution au dernier rendu
   let error = '';
   let errTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,16 +85,17 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     return d;
   }
 
-  function renderPile(v: View, i: number, chosen: Invite | undefined, onPile: boolean): HTMLElement {
+  function renderPile(v: View, i: number, onClick: (() => void) | undefined, verbe: string, estompe = false): HTMLElement {
     const c = v.cortege[i]!;
     const visible = c.p !== null;
     const nom = visible ? PERSOS[c.p!].name : '';
     const label = `${visible ? `${nom}${c.masked ? ' (masqué, à toi)' : ''}` : 'Invité masqué'}, maison ${HOUSES[c.house]!.name}${c.favor ? `, ${c.favor} Faveur` : ''}${c.height > 1 ? `, pile de ${c.height}` : ''}`;
-    const d = onPile ? btn('', 'mq-pile mq-pile--cible', () => poser(chosen!.id, { k: 'pile', i })) : el('div', 'mq-pile');
-    d.setAttribute('aria-label', label);
-    if (onPile) d.setAttribute('aria-label', `Poser sur : ${label}`);
+    const onPile = !!onClick;
+    const d = onClick ? btn('', 'mq-pile mq-pile--cible', onClick) : el('div', 'mq-pile');
+    d.setAttribute('aria-label', onPile ? `${verbe} : ${label}` : label);
     if (onPile) d.dataset.where = `pile-${i}`;
     if (onPile) d.dataset.focus = `pile-${i}`;
+    if (estompe) d.classList.add('mq-pile--estompe');
     if (v.current === i) d.classList.add('mq-pile--halo');
     if (c.resolved) d.classList.add('mq-pile--fait');
     for (let k = Math.min(c.height - 1, 6); k >= 1; k--) {
@@ -94,11 +105,11 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     }
     d.append(visible && !c.masked ? face(c.p!, c.house, false) : dos(c.house));
     if (c.favor > 0) d.append(jeton(c.favor));
-    if (onPile) d.append(el('span', 'mq-sur', 'Sur ta pile'));
+    if (onPile && verbe === 'Poser sur') d.append(el('span', 'mq-sur', 'Sur ta pile'));
     return d;
   }
 
-  function renderTapis(v: View, chosen: Invite | undefined): HTMLElement {
+  function renderTapis(v: View, chosen: Invite | undefined, dec: Decision | null): HTMLElement {
     const t = el('div', 'mq-tapis');
     const bouts = el('div', 'mq-bouts');
     bouts.append(el('span', '', '← Premier du cortège'), el('span', '', `Le cortège · ${plural(v.cortege.reduce((n, c) => n + c.height, 0), 'invité')}`), el('span', '', 'Dernier du cortège →'));
@@ -114,7 +125,25 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     };
     slot({ k: 'centre' });
     slot({ k: 'gauche' });
-    v.cortege.forEach((_, i) => rang.append(renderPile(v, i, chosen, can({ k: 'pile', i }))));
+    if (dec) {
+      // Cible : piles visables cerclées d'or, autres estompées ; Décret : repères d'insertion entre les piles restantes.
+      const retire = dec.removed;
+      let rang_ = 0;
+      const marque = (t: number): void => {
+        if (!dec.slots.includes(t)) return;
+        const b = btn('Ici', 'mq-case', () => dec.pick({ to: t }));
+        b.dataset.focus = `to-${t}`;
+        b.setAttribute('aria-label', `Placer à la position ${t + 1} du cortège`);
+        rang.append(b);
+      };
+      v.cortege.forEach((_, i) => {
+        if (i !== retire) marque(rang_++);
+        rang.append(renderPile(v, i, dec.piles.includes(i) ? () => dec.pick({ pile: i }) : undefined, 'Viser', !dec.piles.includes(i)));
+      });
+      marque(rang_);
+    } else {
+      v.cortege.forEach((_, i) => rang.append(renderPile(v, i, can({ k: 'pile', i }) ? () => poser(chosen!.id, { k: 'pile', i }) : undefined, 'Poser sur')));
+    }
     slot({ k: 'droite' });
     const defile = el('div', 'mq-defile');
     defile.dataset.focus = 'cortege';
@@ -123,7 +152,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     defile.setAttribute('aria-label', 'Le cortège (défilement horizontal)');
     defile.append(rang);
     const myTurn = v.waiting?.k === 'placer' && v.waiting.who === v.me;
-    t.append(bouts, defile, el('div', 'mq-aide', myTurn
+    const qui = v.waiting && v.waiting.k !== 'placer' ? v.waiting.who : null;
+    t.append(bouts, defile, el('div', 'mq-aide', dec ? dec.aide : qui && qui !== v.me ? `${client.nameOf(qui)} décide…` : myTurn
       ? chosen ? 'Pose ton invité masqué à un bout du cortège, ou par-dessus un de tes invités (cadre or).' : 'Choisis un invité dans ta main.'
       : v.cortege.length === 0 ? 'Le cortège est vide.' : ''));
     return t;
@@ -151,11 +181,72 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     return main;
   }
 
+  /** Prochaine étape du choix de cible : la première dimension (copie, cible, place) où il reste plusieurs possibilités. */
+  function decision(v: View): Decision | null {
+    if (v.waiting?.k !== 'cible' || v.waiting.who !== v.me || v.options.length < 2) return null;
+    const left = v.options.filter((o) => (['copy', 'target', 'to'] as Dim[]).every((d) => pick[d] === undefined || o[d] === pick[d]));
+    const dim = (['copy', 'target', 'to'] as Dim[]).find((d) => pick[d] === undefined && new Set(left.map((o) => o[d])).size > 1);
+    if (!dim || left.length < 2) return null;
+    const vals = [...new Set(left.map((o) => o[dim]!))];
+    const decret = dim === 'target' && left.some((o) => o.to !== undefined);
+    const t = pick.target;
+    return {
+      piles: dim === 'to' ? [] : vals, slots: dim === 'to' ? vals : [],
+      removed: dim === 'to' && t !== undefined && v.cortege[t]?.height === 1 ? t : -1,
+      aide: decret ? 'Choisis la carte à déplacer.' : AIDES[dim],
+      pick: ({ pile, to }) => {
+        pick = { ...pick, [dim]: dim === 'to' ? to : pile };
+        const rest = v.options.filter((o) => (['copy', 'target', 'to'] as Dim[]).every((d) => pick[d] === undefined || o[d] === pick[d]));
+        if (rest.length === 1) { client.act('cible', { choice: rest[0]! }); pick = {}; } else rerender();
+      },
+    };
+  }
+
+  function renderDecision(v: View, dec: Decision | null): HTMLElement {
+    const d = el('div', 'mq-decision');
+    d.setAttribute('role', 'group');
+    const c = v.current === null ? undefined : v.cortege[v.current];
+    const nom = c?.p ? PERSOS[c.p].name : 'invité';
+    if (v.waiting?.k === 'masque') {
+      const gain = c ? c.favor * (c.p === 'complot' ? 2 : c.p === 'traquenard' ? 0 : 1) : 0;
+      d.setAttribute('aria-label', `Ton ${nom}, masqué`);
+      d.append(el('b', 'mq-dec-titre', `Ton ${nom}, masqué`), el('p', '', c?.p ? PERSOS[c.p].text : ''));
+      const garde = btn('Laisser masqué (+1)', 'mq-poser mq-poser--calme', () => client.act('masque', { garder: true }));
+      garde.dataset.focus = 'garder';
+      const demasque = btn(`Démasquer (gain annoncé : ${gain} Faveur)`, 'mq-poser', () => client.act('masque', { garder: false }));
+      demasque.dataset.focus = 'demasquer';
+      d.append(garde, demasque);
+    } else if (dec) {
+      d.setAttribute('aria-label', `Ton ${nom} : choisis`);
+      d.append(el('b', 'mq-dec-titre', `Ton ${nom}`), el('p', '', dec.aide));
+      if (pick.copy !== undefined || pick.target !== undefined) d.append(btn('Recommencer le choix', 'mq-poser mq-poser--calme', () => { pick = {}; rerender(); }));
+    }
+    return d;
+  }
+
+  function renderFin(v: View): HTMLElement {
+    const d = el('div', 'mq-fin');
+    d.setAttribute('role', 'region');
+    d.setAttribute('aria-label', 'Fin du bal');
+    d.append(el('b', 'mq-dec-titre', 'Fin du bal'));
+    const liste = el('ol');
+    [...v.seats].sort((a, b) => (v.scores[b] ?? 0) - (v.scores[a] ?? 0)).forEach((p) => {
+      const li = el('li', v.winners?.includes(p) ? 'mq-gagnant' : '');
+      li.append(el('span', '', `${client.nameOf(p)}${p === v.me ? ' (toi)' : ''}${v.winners?.includes(p) ? ' · vainqueur' : ''}`), el('b', '', `${v.scores[p] ?? 0} Faveur`));
+      liste.append(li);
+    });
+    d.append(liste, el('p', '', 'En cas d’égalité de Faveur, l’avantage va à la maison qui a le plus d’invités restés dans le cortège ; sinon la victoire est partagée.'));
+    return d;
+  }
+
   function render(v0: PV): void {
     const v = v0.view;
     const myTurn = v.waiting?.k === 'placer' && v.waiting.who === v.me;
     if (!myTurn || !v.hand.some((c) => c.id === sel && !v.placed.includes(c.house))) sel = null;
     const chosen = v.hand.find((c) => c.id === sel);
+    if (v.current !== lastCurrent || v.waiting?.k !== 'cible') pick = {};
+    const dec = decision(v);
+    const panneau = v.waiting?.who === v.me && (v.waiting.k === 'masque' || !!dec);
     const active = document.activeElement as HTMLElement | null;
     const fk = active && stage.contains(active) ? active.dataset?.focus : undefined;
     const scroll = stage.querySelector<HTMLElement>('.mq-defile')?.scrollLeft ?? 0;
@@ -174,7 +265,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const titre = el('div', 'mq-main-titre');
     const deck = Object.values(v.deckCounts).reduce((a, b) => a + b, 0);
     titre.append(el('b', '', 'Tes invités'), el('span', '', `${v.hand.length} en main${deck ? ` · ${plural(deck, 'invité')} à venir` : ''} · 3 restés au vestiaire par maison (tirés au hasard, jamais joués)`));
-    bas.append(titre, renderMain(v, myTurn));
+    if (panneau) bas.append(renderDecision(v, dec));
+    else bas.append(titre, renderMain(v, myTurn));
 
     const gaz = el('div', 'mq-gazette');
     const lignes = el('div', 'mq-lignes');
@@ -199,7 +291,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       gaz.append(el('p', 'mq-attente', 'Le bal est terminé.'));
     }
 
-    page.append(bar, joueurs, renderTapis(v, chosen), bas, gaz);
+    page.append(bar, joueurs, renderTapis(v, chosen, dec), bas, gaz);
+    if (v.phase === 'fin') page.append(renderFin(v));
     if (error) {
       const a = el('div', 'wg-toast mq-toast', error);
       a.setAttribute('role', 'alert');
