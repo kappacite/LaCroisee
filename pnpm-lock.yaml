@@ -353,6 +353,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk
 
+  plugins-src/sylve:
+    dependencies:
+      '@webgames/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+
   plugins-src/zenith:
     dependencies:
       '@webgames/sdk':
