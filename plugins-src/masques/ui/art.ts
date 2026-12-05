@@ -26,7 +26,7 @@ const EMBLEMES = (c: string): string[] => [
   `<path d="M12 2 L22 12 L12 22 L2 12 Z" fill="none" stroke="${c}" stroke-width="2.5"/>`,
   `<circle cx="12" cy="12" r="8" fill="none" stroke="${c}" stroke-width="2.5"/><circle cx="12" cy="12" r="3" fill="${c}"/>`,
   `<path d="M12 3 L21 20 H3 Z" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`,
-  `<path d="M15 3 A9 9 0 1 0 15 21 A7 7 0 1 1 15 3 Z" fill="${c}"/>`,
+  `<path d="M15 3 A9 9 0 1 0 15 21 A11 11 0 0 1 15 3 Z" fill="${c}"/>`,
   `<path d="M12 2 L14.6 9.2 L22 9.3 L16 13.8 L18.2 21 L12 16.7 L5.8 21 L8 13.8 L2 9.3 L9.4 9.2 Z" fill="${c}"/>`,
 ];
 

@@ -274,7 +274,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
 
     const bas = el('div', 'mq-bas');
     const titre = el('div', 'mq-main-titre');
-    const deck = Object.values(v.deckCounts).reduce((a, b) => a + b, 0);
+    const deck = (v.houses[v.me] ?? []).reduce((a, h) => a + (v.deckCounts[h] ?? 0), 0); // mes pioches seulement
     titre.append(el('b', '', 'Tes invités'), el('span', '', `${v.hand.length} en main${deck ? ` · ${plural(deck, 'invité')} à venir` : ''} · 3 restés au vestiaire par maison (tirés au hasard, jamais joués)`));
     if (panneau) bas.append(renderDecision(v, dec));
     else bas.append(titre, renderMain(v, myTurn));
