@@ -287,7 +287,7 @@ describe('rules', () => {
     expect(w.m.state.phase).toBe('fin');
     expect(view(w.m, '0').outcome).toEqual({ status: 'win' });
     expect(view(w.m, '0').lastTrick!.winner).toBe(w.chef);
-    expect(view(w.m, '0').log[0]).toContain(`@{${w.chef}}`);
+    expect(view(w.m, '0').log[0]).toBe(`Pli 1 · @{${w.chef}} remporte le pli et livre Sel 9.`);
     w.m.act('2', 'continuer', {});
     expect(w.m.state.phase).toBe('route');
     expect(view(w.m, '0').unlocked).toEqual([1, 2]);

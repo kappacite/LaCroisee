@@ -9,6 +9,7 @@ import { carte } from './art.ts';
 type PV = Parameters<Parameters<GameClient<View>['onView']>[0]>[0];
 
 const NAMES: Record<string, string> = { a: 'Anouk', b: '<img src=x>', c: 'Inès' };
+const EXTRA: Record<string, string> = { d: 'Fantôme' }; // pseudo piège, hors de la partie
 
 function view(over: Partial<View> = {}, pv: Partial<PV> = {}): PV {
   return {
@@ -30,7 +31,7 @@ function setup() {
   const client = {
     me: 'a',
     players: Object.entries(NAMES).map(([id, name]) => ({ id, name })),
-    nameOf: (id: string) => NAMES[id] ?? id,
+    nameOf: (id: string) => NAMES[id] ?? EXTRA[id] ?? id,
     onView: (f: (v: PV, me: string) => void) => ((cb = f), () => true),
     onError: (f: (e: { message: string }) => void) => ((err = f), () => true),
     act: vi.fn(),
@@ -172,5 +173,120 @@ describe('ui caravane', () => {
     const { root, show } = setup();
     show(round());
     expect(root.querySelector('[aria-label="Indigo 9"]')).not.toBeNull();
+  });
+
+  const plis = (over: Partial<View> = {}, pv: Partial<PV> = {}) =>
+    round({
+      phase: 'plis', draft: null, trickNo: 2, totalTricks: 13,
+      hand: [C('indigo', 9), C('safran', 2), C('indigo', 4), C('etoile', 3)],
+      contracts: [K(C('safran', 1), 'a', '1'), K(C('the', 5), 'b', '2')],
+      trick: { leader: 'b', plays: [{ seat: 'b', card: C('indigo', 6) }, { seat: 'c', card: C('sel', 3) }], winner: null },
+      lanterns: { a: 'disponible', b: 'disponible', c: 'disponible' },
+      ...over,
+    }, pv);
+  const handBtns = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('[data-main] button')];
+
+  it('pli : seules les cartes jouables sont actives ; Jouer envoie jouer {card}', () => {
+    const { root, client, show } = setup();
+    show(plis());
+    const hb = handBtns(root);
+    expect(hb.map((b) => b.disabled)).toEqual([false, true, false, true]);
+    expect(root.textContent).toContain('mène le pli');
+    click(hb[1]!);
+    click(root.querySelector('[data-jouer]')!);
+    expect(client.act).not.toHaveBeenCalled();
+    click(hb[2]!);
+    click(root.querySelector('[data-jouer]')!);
+    expect(client.act).toHaveBeenCalledWith('jouer', { card: { s: 'indigo', v: 4 } });
+  });
+
+  it('pli : l entame est libre et immédiate ; pas mon tour → main désactivée', () => {
+    const { root, client, show } = setup();
+    show(plis({ trick: { leader: 'a', plays: [], winner: null } }));
+    expect(handBtns(root).every((b) => !b.disabled)).toBe(true);
+    click(handBtns(root)[1]!);
+    click(root.querySelector('[data-jouer]')!);
+    expect(client.act).toHaveBeenCalledWith('jouer', { card: { s: 'safran', v: 2 } });
+    show(plis({ trick: { leader: 'c', plays: [], winner: null } }));
+    expect(handBtns(root).every((b) => b.disabled)).toBe(true);
+    expect(root.querySelector('[data-attente]')!.textContent).toContain('Inès entame');
+  });
+
+  it('fantôme : le chef clique une carte visible et envoie jouer {card, pourFantome:true}', () => {
+    const { root, client, show } = setup();
+    show(plis({
+      seats: ['a', 'b', 'fantome'], fantome: { visible: [C('indigo', 2), C('sel', 5)], piles: 2 },
+      trick: { leader: 'b', plays: [{ seat: 'b', card: C('indigo', 6) }], winner: null },
+    }));
+    const fc = [...root.querySelectorAll<HTMLButtonElement>('[data-fantome] button')];
+    expect(fc.map((b) => b.disabled)).toEqual([false, true]);
+    expect(handBtns(root).every((b) => b.disabled)).toBe(true);
+    click(fc[0]!);
+    click(root.querySelector('[data-jouer]')!);
+    expect(client.act).toHaveBeenCalledWith('jouer', { card: { s: 'indigo', v: 2 }, pourFantome: true });
+  });
+
+  it('lanterne : les positions fausses sont désactivées ; vent de sable masque les positions', () => {
+    const { root, client, show } = setup();
+    const lead = { trick: { leader: 'a', plays: [], winner: null }, hand: [C('safran', 4), C('safran', 8), C('indigo', 7), C('etoile', 3)] };
+    show(plis({ ...lead, canLantern: false }));
+    expect(button(root, 'Lever la lanterne')).toBeUndefined();
+    show(plis({ ...lead, canLantern: true }));
+    click(button(root, 'Lever la lanterne')!);
+    const cards = [...root.querySelectorAll<HTMLButtonElement>('[data-lant]')];
+    expect(cards[3]!.disabled).toBe(true);
+    click(cards[1]!);
+    const radios = [...root.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(radios.map((b) => b.disabled)).toEqual([false, true, true]);
+    click(radios[0]!);
+    click(root.querySelector('[data-lever]')!);
+    expect(client.act).toHaveBeenCalledWith('lanterne', { card: { s: 'safran', v: 8 }, pos: 'haut' });
+    show(plis({ ...lead, mission: 15, canLantern: true }));
+    click(button(root, 'Lever la lanterne')!);
+    expect(root.querySelector('[role="radio"]')).toBeNull();
+    expect(root.textContent).toContain('Vent de sable : la lanterne est voilée');
+    click(root.querySelectorAll('[data-lant]')[2]!);
+    click(root.querySelector('[data-lever]')!);
+    expect(client.act).toHaveBeenLastCalledWith('lanterne', { card: { s: 'indigo', v: 7 }, pos: null });
+  });
+
+  it('fin : échec affiche la raison et Retenter envoie continuer', () => {
+    const { root, client, show } = setup();
+    show(plis({ phase: 'fin', trick: null, trickNo: 5, outcome: { status: 'fail', reason: '@{b} a remporté Thé 5, promis à @{a}.' } }));
+    expect(root.textContent).toContain('<img src=x> a remporté Thé 5, promis à Anouk.');
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('[aria-label*="Thé 5"][aria-label*="perdu"]')).not.toBeNull();
+    expect(root.textContent).toContain('0 sur 2');
+    click(button(root, 'Retenter l’étape')!);
+    expect(client.act).toHaveBeenCalledWith('continuer', {});
+    show(view({ unlocked: [1, 2, 3], won: [1, 2] }));
+    expect(root.querySelector('.cv-detail h2')!.textContent).toBe('Étape 3');
+  });
+
+  it('fin : réussite, contrats livrés avec qui et quel pli ; Étape suivante', () => {
+    const { root, client, show } = setup();
+    show(plis({ phase: 'fin', trick: null, outcome: { status: 'win' }, contracts: [{ ...K(C('safran', 1), 'a', '1'), doneAt: 0 }, { ...K(C('the', 5), 'b', '2'), doneAt: 3 }] }));
+    expect(root.textContent).toContain('Contrats honorés');
+    expect(root.textContent).toContain('<img src=x> · pli 4');
+    click(button(root, 'Étape 4')!);
+    expect(client.act).toHaveBeenCalledWith('continuer', {});
+  });
+
+  it('journal en aria-live ; un pseudo « Fantôme » n est pas renommé', () => {
+    const { root, show } = setup();
+    show(plis({ log: ['Pli 1 · @{d} remporte le pli.', 'Pli 2 · Fantôme remporte le pli et livre Thé 5.'] }));
+    const j = root.querySelector('[data-journal]')!;
+    expect(j.getAttribute('aria-live')).toBe('polite');
+    expect(j.textContent).toContain('Pli 1 · Fantôme remporte le pli.');
+    expect(j.textContent).toContain('Pli 2 · Voyageur fantôme remporte le pli et livre Thé 5.');
+  });
+
+  it('revoir le dernier pli', () => {
+    const { root, show } = setup();
+    show(plis({ lastTrick: { leader: 'c', plays: [{ seat: 'c', card: C('sel', 2) }, { seat: 'a', card: C('sel', 7) }, { seat: 'b', card: C('the', 1) }], winner: 'a' } }));
+    click(button(root, 'Revoir le dernier pli')!);
+    const d = root.querySelector('[data-dernier]')!;
+    expect(d.querySelectorAll('[aria-label="Sel 7"]')).toHaveLength(1);
+    expect(d.textContent).toContain('Anouk');
   });
 });

@@ -118,13 +118,13 @@ export function sceau(t: Token, taille: number): HTMLElement {
 }
 
 // --- contrats --------------------------------------------------------------------------------------
-/** Bon de livraison 72×100 ; `nom` nomme le porteur dans le libellé. */
-export function contrat(k: Contract, nom: (s: Seat) => string): HTMLElement {
+/** Bon de livraison 72×100 ; `nom` nomme le porteur dans le libellé ; `rompu` = tampon « ✕ PERDU ». */
+export function contrat(k: Contract, nom: (s: Seat) => string, opts: { rompu?: boolean } = {}): HTMLElement {
   const t = T[k.card.s];
   const livre = k.doneAt !== null;
   const box = el('div', 'cv-contrat');
   box.setAttribute('role', 'img');
-  box.setAttribute('aria-label', `Contrat ${cardName(k.card)}${k.token ? `, sceau ${k.token}` : ''}${k.owner ? `, pour ${nom(k.owner)}` : ''}${livre ? ', livré' : ''}`);
+  box.setAttribute('aria-label', `Contrat ${cardName(k.card)}${k.token ? `, sceau ${k.token}` : ''}${k.owner ? `, pour ${nom(k.owner)}` : ''}${livre ? ', livré' : opts.rompu ? ', perdu' : ''}`);
   const papier = el('div', `cv-contrat-p${livre ? ' is-livre' : ''}`);
   const bande = el('div', 'cv-contrat-bande');
   bande.style.background = t.teinte;
@@ -140,6 +140,7 @@ export function contrat(k: Contract, nom: (s: Seat) => string): HTMLElement {
     box.append(s);
   }
   if (livre) box.append(el('div', 'cv-tampon', '✓ LIVRÉ'));
+  else if (opts.rompu) box.append(el('div', 'cv-tampon is-rompu', '✕ PERDU'));
   return box;
 }
 

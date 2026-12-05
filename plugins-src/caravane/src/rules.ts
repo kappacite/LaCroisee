@@ -331,8 +331,9 @@ export default defineGame({
           r.tricks.push(tr);
           const out = settleTrick(r, missionOf(r), name);
           const i = r.tricks.length - 1;
-          const del = r.contracts.filter((c) => c.doneAt === i).map((c) => `${name(c.owner!)} livre ${cardName(c.card)}`);
-          r.log.push(`Pli ${i + 1} : ${name(best.seat)} l’emporte avec ${cardName(best.card)}.${del.length ? ` ${del.join(', ')}.` : ''}`);
+          // Seul le dernier pli se revoit : le journal ne nomme que le gagnant et ses livraisons, jamais les cartes jouées.
+          const del = r.contracts.filter((c) => c.doneAt === i).map((c) => cardName(c.card));
+          r.log.push(`Pli ${i + 1} · ${name(best.seat)} remporte le pli${del.length ? ` et livre ${del.join(', ')}` : ''}.`);
           if (out.status === 'continue') r.trick = { leader: best.seat, plays: [], winner: null };
           else {
             r.trick = null;
