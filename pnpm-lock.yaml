@@ -335,6 +335,12 @@ importers:
         specifier: ^26.6.11
         version: 26.6.11
 
+  plugins-src/masques:
+    dependencies:
+      '@webgames/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+
   plugins-src/murmures:
     dependencies:
       '@webgames/sdk':
