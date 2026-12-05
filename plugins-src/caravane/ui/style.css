@@ -185,7 +185,7 @@ body { margin: 0; background: #100C20; overflow: clip; }
 .cv-carte-b { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
 .cv-carte-b:disabled { cursor: default; }
 .cv-carte-b.is-off { opacity: .45; }
-.cv-main-pli { position: absolute; left: 330px; top: 600px; width: 600px; height: 168px; }
+.cv-main-pli { position: absolute; left: 330px; top: 584px; width: 600px; height: 168px; }
 .cv-main-pli .cv-carte-b, .cv-lanterne-main .cv-carte-b { position: absolute; transition: top .15s; }
 .cv-moi-pli { position: absolute; left: 40px; top: 540px; width: 270px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .cv-jouer { position: absolute; left: 945px; top: 620px; width: 125px; display: flex; flex-direction: column; gap: 10px; }
@@ -241,3 +241,5 @@ body { margin: 0; background: #100C20; overflow: clip; }
 .cv-echec-t { font-family: var(--serif); font-size: 26px; line-height: 1.15; color: #F3E4C2; }
 .cv-fin-stats { position: absolute; left: 333px; top: 440px; width: 700px; display: flex; gap: 14px; }
 .cv-fin-stats .cv-stat { flex: 1; background: rgba(16,12,32,.45); }
+.cv-moi-objets { align-items: flex-end; gap: 14px; }
+.cv-moi-objets .cv-lanterne-t { max-width: 96px; }

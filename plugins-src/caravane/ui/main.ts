@@ -676,9 +676,12 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     if (me === v.chef) id.append(chefBadge('chef'));
     moi.append(id);
     if (roles(v, me).length) moi.append(el('span', 'cv-muted cv-small', roles(v, me).join(' · ')));
-    moi.append(contratsDe(v, me));
+    // Contrats et lanterne côte à côte : empilés, ils débordaient sous la scène.
+    const mes = el('div', 'cv-row cv-moi-objets');
+    mes.append(contratsDe(v, me));
+    moi.append(mes);
     const ml = v.lanterns[me];
-    if (ml && ml !== 'disponible') moi.append(lanterneDe(ml));
+    if (ml && ml !== 'disponible') mes.append(lanterneDe(ml));
     else if (v.canLantern) moi.append(focusKey(btn('Lever la lanterne', 'cv-btn-ghost', () => { lant = { open: true, card: null, pos: null }; rerender(); }), 'lanterne'));
     else if (ml === 'disponible') {
       const silence = mission(v).rules.find((r) => r.k === 'silenceAvant') as { n: number } | undefined;
