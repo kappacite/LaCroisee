@@ -15,6 +15,7 @@ function give(m: M, p: string, perso: Perso, house = m.state.houses[p]![0]!): nu
   return card.id;
 }
 const order = (m: M): [string, string, string] => { const s = m.state; const i = s.seats.indexOf(s.first); return s.seats.map((_, k) => s.seats[(i + k) % s.seats.length]!) as [string, string, string]; };
+const order2 = (m: M): string => m.state.first;
 const where = (k: 'gauche' | 'droite' | 'centre') => ({ k });
 
 describe('masques rules', () => {
@@ -33,6 +34,15 @@ describe('masques rules', () => {
     expect(s2.houses).toEqual({ '0': [0, 2], '1': [1, 3] });
     expect(Object.values(s2.decks).map((d) => d.length)).toEqual([5, 5, 5, 5]);
     expect(s2.vestiaire).toHaveLength(12);
+  });
+
+  it('la vue expose mes maisons déjà posées cette manche (2 joueurs : une seule des deux)', () => {
+    const m = mk(2);
+    const x = order2(m);
+    expect(m.view(x).view.placed).toEqual([]);
+    const id = m.state.hands[x]!.find((v) => v.house === m.state.houses[x]![0])!.id;
+    m.act(x, 'poser', { card: id, where: { k: 'centre' } });
+    expect(m.view(x).view.placed).toEqual([m.state.houses[x]![0]]);
   });
 
   it('placement dans le sens horaire depuis le premier joueur ; poser ailleurs est refusé avec une raison', () => {

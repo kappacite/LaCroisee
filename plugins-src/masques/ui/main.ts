@@ -37,8 +37,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
 
   let last: PV | null = null;
   let sel: number | null = null; // id de la carte choisie dans ma main
-  let placed = new Set<number>(); // maisons que j'ai déjà posées cette manche (déduit des cartes qui quittent ma main)
-  let placedRound = 0;
+  let lastCurrent: number | null = null; // pile en cours de résolution au dernier rendu
   let error = '';
   let errTimer: ReturnType<typeof setTimeout> | undefined;
   const rerender = (): void => { if (last) render(last); };
@@ -65,7 +64,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const etat = v.waiting?.who === p ? (v.waiting.k === 'placer' ? (p === v.me ? 'À toi de poser' : 'Pose') : 'Décide') : v.phase === 'placement' ? 'Attend' : '';
     const ident = el('div', 'mq-ident');
     ident.append(
-      el('b', '', `${client.nameOf(p)}${p === v.me ? ' (toi)' : ''} · ${houses.map((h) => HOUSES[h]!.name).join(' et ')}`),
+      el('b', '', `${client.nameOf(p)}${p === v.me ? ' (toi)' : ''}`),
       el('span', '', [`${v.handCounts[p] ?? 0} en main`, out ? plural(out, 'éliminé') : '', etat].filter(Boolean).join(' · ')),
     );
     const f = el('span', 'mq-faveur');
@@ -83,6 +82,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const label = `${visible ? `${nom}${c.masked ? ' (masqué, à toi)' : ''}` : 'Invité masqué'}, maison ${HOUSES[c.house]!.name}${c.favor ? `, ${c.favor} Faveur` : ''}${c.height > 1 ? `, pile de ${c.height}` : ''}`;
     const d = onPile ? btn('', 'mq-pile mq-pile--cible', () => poser(chosen!.id, { k: 'pile', i })) : el('div', 'mq-pile');
     d.setAttribute('aria-label', label);
+    if (onPile) d.setAttribute('aria-label', `Poser sur : ${label}`);
     if (onPile) d.dataset.where = `pile-${i}`;
     if (onPile) d.dataset.focus = `pile-${i}`;
     if (v.current === i) d.classList.add('mq-pile--halo');
@@ -135,7 +135,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const n = hand.length;
     const pas = n > 6 ? (940 - 16 - 136) / (n - 1) : 150; // trop de cartes : elles se chevauchent
     hand.forEach((c, k) => {
-      const ok = myTurn && !placed.has(c.house);
+      const ok = myTurn && !v.placed.includes(c.house);
       const b = btn('', 'mq-ncarte', () => { sel = sel === c.id ? null : c.id; rerender(); });
       b.dataset.card = String(c.id);
       b.dataset.focus = `carte-${c.id}`;
@@ -154,11 +154,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
   function render(v0: PV): void {
     const v = v0.view;
     const myTurn = v.waiting?.k === 'placer' && v.waiting.who === v.me;
-    if (placedRound !== v.round) { placed = new Set(); placedRound = v.round; }
-    if (last && last.view.round === v.round) {
-      for (const c of last.view.hand) if (!v.hand.some((x) => x.id === c.id)) placed.add(c.house);
-    }
-    if (!myTurn || !v.hand.some((c) => c.id === sel && !placed.has(c.house))) sel = null;
+    if (!myTurn || !v.hand.some((c) => c.id === sel && !v.placed.includes(c.house))) sel = null;
     const chosen = v.hand.find((c) => c.id === sel);
     const active = document.activeElement as HTMLElement | null;
     const fk = active && stage.contains(active) ? active.dataset?.focus : undefined;
@@ -213,8 +209,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const defile = stage.querySelector<HTMLElement>('.mq-defile');
     if (defile) {
       defile.scrollLeft = scroll;
-      stage.querySelector<HTMLElement>('.mq-pile--halo')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+      if (v.current !== lastCurrent) stage.querySelector<HTMLElement>('.mq-pile--halo')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
     }
+    lastCurrent = v.current;
     if (fk) stage.querySelector<HTMLElement>(`[data-focus="${fk}"]`)?.focus();
   }
 

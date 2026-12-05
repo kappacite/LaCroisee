@@ -13,7 +13,7 @@ function view(over: Partial<View> = {}, pv: Partial<PV> = {}): PV {
   return {
     view: {
       seats: ['a', 'b', 'c'], me: 'a', houses: { a: [0], b: [1], c: [2] }, hand: [card(1, 'duelliste'), card(2, 'garde')], deckCounts: {},
-      cortege: [], scores: { a: 1, b: 1, c: 1 }, out: [], handCounts: { a: 2, b: 2, c: 2 }, round: 1, phase: 'placement', first: 'a', placer: 'a',
+      cortege: [], placed: [], scores: { a: 1, b: 1, c: 1 }, out: [], handCounts: { a: 2, b: 2, c: 2 }, round: 1, phase: 'placement', first: 'a', placer: 'a',
       current: null, waiting: { who: 'a', k: 'placer' }, options: [], whereOptions: [{ k: 'centre' }], winners: null, log: [],
       ...over,
     },
@@ -93,8 +93,9 @@ describe('ui masques', () => {
     show(view({ ...v, cortege: [pile(1)] }));
     click(root.querySelector('[data-card="1"]')!);
     click(root.querySelector('[data-where="gauche"]')!);
-    show(view({ ...v, hand: [hand[1]!], cortege: [pile(0, { owner: 'a', p: 'duelliste' }), pile(1)] }));
-    expect(root.querySelector('[data-card="2"]')).not.toBeNull();
+    show(view({ ...v, placed: [0], hand: [hand[1]!, card(1, 'duelliste', 0)], cortege: [pile(0, { owner: 'a', p: 'duelliste' }), pile(1)] }));
+    expect((root.querySelector('[data-card="2"]') as HTMLButtonElement).disabled).toBe(false);
+    expect((root.querySelector('[data-card="1"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('résolution : lecture seule, halo sur la pile courante et ligne d attente', () => {

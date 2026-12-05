@@ -30,9 +30,9 @@ body { margin: 0; background: #1A0A10; overflow: clip; }
 
 .mq-jeton { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F6DD99, #C99B3A); border: 2px solid #8C6A22; box-sizing: content-box; font-family: Manrope, sans-serif; font-size: 12px; font-weight: 800; color: #4A3410; }
 
-.mq-tapis { position: absolute; left: 26px; right: 26px; top: 168px; height: 230px; border-radius: 18px; background: #5A1628; box-shadow: inset 0 0 0 2px rgba(217,180,91,.35), inset 0 24px 48px rgba(0,0,0,.35); display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 0 24px; z-index: 1; }
+.mq-tapis { position: absolute; left: 26px; right: 26px; top: 164px; height: 246px; border-radius: 18px; background: #5A1628; box-shadow: inset 0 0 0 2px rgba(217,180,91,.35), inset 0 24px 48px rgba(0,0,0,.35); display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 24px; z-index: 1; }
 .mq-bouts { display: flex; justify-content: space-between; font-family: var(--titre); font-size: 14px; color: #E4C98A; }
-.mq-defile { overflow-x: auto; overflow-y: clip; padding: 20px 10px 14px; }
+.mq-defile { overflow-x: auto; overflow-y: clip; padding: 40px 10px 10px; }
 .mq-rang { display: flex; gap: 10px; align-items: flex-end; width: max-content; min-width: 100%; justify-content: center; }
 .mq-aide { text-align: center; font-size: 14px; color: #E2D3BC; min-height: 20px; }
 

@@ -21,6 +21,8 @@ export interface View {
   waiting: { who: PlayerId; k: 'placer' | 'masque' | 'cible' } | null; options: Choice[];
   /** Emplacements, tous maisons confondues (une pile n'accepte que sa maison : filtrer selon la carte). */
   whereOptions: Where[];
+  /** Mes maisons déjà posées cette manche. */
+  placed: number[];
   winners: PlayerId[] | null; log: string[];
 }
 
@@ -227,6 +229,7 @@ export default defineGame({
       scores: s.scores, out: s.out, handCounts: Object.fromEntries(s.seats.map((p) => [p, s.hands[p]!.length])),
       round: s.round, phase: s.phase, first: s.first, placer: s.placer, current: s.current, waiting: w,
       options: w?.k === 'cible' && w.who === me && pendingChoices(s).length > 1 ? pendingChoices(s) : [],
+      placed: s.placedThisRound[me] ?? [],
       whereOptions: w?.k === 'placer' && w.who === me
         ? s.houses[me]!.filter((h) => !s.placedThisRound[me]!.includes(h)).flatMap((h) => placeOptions(s.c, h, s.round))
           .filter((o, k, all) => all.findIndex((x) => sameWhere(x, o)) === k)
