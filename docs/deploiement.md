@@ -10,7 +10,7 @@ Debian avec Docker Engine et le plugin `docker compose`, nginx en reverse proxy 
 - `ALLOWED_ORIGINS=https://<domaine>`.
 
 ## 3. Démarrer
-`docker compose up -d --build` : le service écoute sur le port 3000 de toutes les interfaces (réseau local). Docker contourne `ufw` : si le serveur a une IP publique, bloquez le 3000 dans la chaîne `DOCKER-USER` ou au routeur. Pour le réserver au nginx local, remettez `127.0.0.1:3000:3000` dans `docker-compose.yml`. Ricochet et Murmures sont installés au démarrage.
+`docker compose up -d --build` : le service écoute sur le port 3000 de toutes les interfaces (réseau local). Docker contourne `ufw` : si le serveur a une IP publique, bloquez le 3000 dans la chaîne `DOCKER-USER` ou au routeur. Pour le réserver au nginx local, remettez `127.0.0.1:3000:3000` dans `docker-compose.yml`. Tous les jeux de `plugins-src/` sont installés au démarrage ; un jeu supprimé depuis `/admin` ne revient pas au redémarrage.
 L'image fixe `TRUST_PROXY=1` : gardez toujours le binding `127.0.0.1` derrière le proxy ; sans proxy (conteneur exposé directement), mettez `TRUST_PROXY=0`, sinon un `X-Forwarded-For` forgé contourne la limite de débit admin.
 
 ## 4. nginx
@@ -52,7 +52,7 @@ server {
 ```
 
 ## 5. Mise à jour
-`git pull && docker compose up -d --build`. Les parties en cours gardent la version du jeu avec laquelle elles ont commencé.
+`git pull && docker compose up -d --build`. Les parties en cours gardent la version du jeu avec laquelle elles ont commencé. Un jeu modifié doit changer de numéro de version (`manifest.json`) : sinon le serveur garde l’ancienne version déjà installée et l’écrit dans les logs.
 
 ## 6. Sauvegarde
 Copier `./data` (`webgames.db` et ses fichiers `-wal`/`-shm`, `plugins/`), de préférence après `docker compose stop`.
