@@ -1,0 +1,77 @@
+/* Zénith — direction artistique « course de montgolfières à l'aube ».
+   Toutes les cotes sont celles des maquettes 1366×768 ; la scène est mise à l'échelle de la fenêtre. */
+@font-face { font-family: 'Lilita One'; font-style: normal; font-weight: 400; font-display: swap; src: url('./fonts/lilita-one.woff2') format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 400 800; font-display: swap; src: url('./fonts/nunito.woff2') format('woff2'); }
+
+html, body { height: 100%; }
+body { margin: 0; background: #8EC3EC; overflow: clip; }
+:where(#app), .zn { position: relative; width: 100%; height: 100%; overflow: clip; background: #CFE3F2; }
+.zn { color: #23324A; font-family: Nunito, sans-serif; --titre: 'Lilita One', sans-serif; }
+.zn-stage { --s: 1; position: absolute; left: 50%; top: 50%; width: 1366px; height: 768px; transform: translate(-50%, -50%) scale(var(--s)); transform-origin: 50% 50%; }
+.zn button { font-family: Nunito, sans-serif; color: inherit; cursor: pointer; }
+.zn button:disabled { cursor: default; }
+.zn button:focus-visible { outline: 3px solid #23324A; outline-offset: 3px; }
+.zn-ecran { position: absolute; inset: 0; overflow: clip; background: linear-gradient(180deg, #8EC3EC 0%, #CFE3F2 45%, #FFE6CC 85%, #FFD3A8 100%); }
+
+.zn-bar { position: absolute; left: 0; top: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 18px; padding: 0 24px; background: rgba(255,248,238,.6); }
+.zn-logo { font-family: var(--titre); font-size: 28px; }
+.zn-sens { font-size: 14px; font-weight: 700; color: #4D5E7A; }
+.zn-pioche { margin-left: auto; padding: 6px 14px; border-radius: 999px; background: #23324A; color: #FFF8EE; font-size: 14px; font-weight: 800; }
+
+/* adversaires en arc */
+.zn-arc { position: absolute; left: 30px; top: 70px; width: 1000px; display: flex; justify-content: space-around; align-items: flex-start; }
+.zn-adv { border: 2px solid rgba(35,50,74,.25); background: rgba(255,248,238,.6); border-radius: 18px; padding: 10px 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 176px; }
+.zn-adv--actif { border-color: #23324A; }
+.zn-adv--cible { border: 2px dashed #C2452D; }
+.zn-adv--cible:hover:not(:disabled) { border-style: solid; border-width: 3px; background: rgba(255,248,238,.85); box-shadow: 0 0 0 6px rgba(194,69,45,.18); }
+.zn-nom { font-size: 16px; }
+.zn-nom--moi { font-size: 18px; }
+.zn-compte { font-size: 13px; font-weight: 700; }
+.zn-etiq { font-size: 12px; font-weight: 700; color: #4D5E7A; }
+.zn-etiq--feu { font-weight: 800; color: #C2452D; }
+.zn-etiq--ok { font-weight: 800; color: #2E8A6B; }
+
+/* plateau central */
+.zn-plateau { position: absolute; left: 230px; top: 318px; width: 600px; box-sizing: border-box; padding: 18px 22px; border-radius: 22px; background: rgba(255,248,238,.92); box-shadow: 0 16px 40px rgba(35,50,74,.18); display: flex; flex-direction: column; gap: 14px; }
+.zn-plateau-tete { display: flex; align-items: baseline; justify-content: space-between; }
+.zn-plateau-titre { font-family: var(--titre); font-size: 30px; }
+.zn-budget { font-size: 15px; font-weight: 800; color: #9A5E0C; }
+.zn-des { display: flex; gap: 14px; min-height: 76px; }
+.zn-de { box-sizing: border-box; border-radius: 14px; border: 2px solid; display: flex; align-items: center; justify-content: center; position: relative; }
+.zn-de--donner { transform: translateY(-8px); border-width: 3px; }
+.zn-de--nuage { opacity: .7; }
+.zn-de-plus { position: absolute; right: -8px; top: -8px; padding: 1px 7px; border-radius: 999px; background: #1F6FA8; color: #FFF; font-size: 11px; font-weight: 800; }
+.zn-etapes { display: flex; gap: 8px; font-size: 13px; font-weight: 800; }
+.zn-etape { padding: 5px 11px; border-radius: 999px; }
+.zn-etape--fait { background: #DDEFE6; color: #1F6B52; }
+.zn-etape--cours { background: #C2452D; color: #FFF8EE; }
+.zn-etape--att { background: #EDE4D6; color: #4D5E7A; }
+.zn-conseil { font-size: 15px; font-weight: 700; }
+.zn-row { display: flex; gap: 10px; }
+
+/* mon ballon et ma main */
+.zn-moi { position: absolute; left: 30px; top: 560px; width: 180px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.zn-main { position: absolute; left: 260px; top: 560px; display: flex; gap: 14px; }
+.zn-carte-btn { padding: 0; border: 0; background: none; border-radius: 12px; text-align: left; }
+.zn-carte-btn:not(:disabled):hover { transform: translateY(-8px); }
+.zn-carte-btn--cher { opacity: .5; }
+.zn-carte { --k: 1; box-sizing: border-box; border-radius: 12px; background: #FFF8EE; box-shadow: 0 8px 20px rgba(35,50,74,.2); overflow: hidden; display: flex; flex-direction: column; color: #23324A; }
+.zn-carte-cout { height: calc(36px * var(--k)); color: #FFF8EE; font-family: var(--titre); font-size: calc(20px * var(--k)); padding: calc(4px * var(--k)) calc(10px * var(--k)); box-sizing: border-box; }
+.zn-carte-vide { flex: 1; }
+.zn-carte-nom { padding: 0 calc(10px * var(--k)); font-family: var(--titre); font-size: calc(17px * var(--k)); }
+.zn-carte-texte { padding: 0 calc(10px * var(--k)) calc(10px * var(--k)); font-size: calc(11px * var(--k)); color: #34476A; }
+.zn-carte--dos { background: #23324A; align-items: center; justify-content: center; }
+
+/* carnet de bord */
+.zn-journal { position: absolute; right: 24px; top: 76px; width: 300px; bottom: 24px; box-sizing: border-box; padding: 18px; border-radius: 20px; background: rgba(255,248,238,.85); display: flex; flex-direction: column; gap: 10px; }
+.zn-journal-titre { font-family: var(--titre); font-size: 22px; font-weight: 400; }
+.zn-lignes { font-size: 13px; line-height: 1.45; display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; }
+.zn-bas { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.zn-btn { height: 48px; border: 0; border-radius: 14px; background: #C2452D; color: #FFF8EE !important; font-size: 16px; font-weight: 800; padding: 0 18px; }
+.zn-btn:disabled { background: #EDE4D6; color: #5A6780 !important; }
+.zn-btn--petit { height: 38px; font-size: 14px; }
+.zn-note { font-size: 12px; color: #4D5E7A; }
+
+.zn .zn-toast { position: absolute; inset-inline: auto; margin: 0; width: auto; left: 50%; bottom: 220px; transform: translateX(-50%); z-index: 20; max-width: 640px; padding: 10px 14px; border-radius: 10px; background: #23324A; color: #FFF8EE; font-size: 14px; font-weight: 700; box-shadow: 0 10px 30px rgba(35,50,74,.4); }
+
+@media (prefers-reduced-motion: reduce) { .zn *, .zn *::before { transition: none !important; animation: none !important; } }
