@@ -185,29 +185,81 @@ describe('masques rules', () => {
     expect(logs).not.toMatch(/Décret|Traquenard/);
   });
 
-  it('legalActions = exactement les coups acceptés', () => {
-    for (const players of [2, 3]) {
-      const m = mk(players, 'legal');
-      for (let step = 0; step < 40 && m.result === undefined; step++) {
-        const legalFor = (p: string) => rules.legalActions!(m.state, p);
-        for (const p of m.state.seats) {
-          const acts = legalFor(p);
-          if (p !== m.active[0]) expect(acts).toEqual([]);
-        }
+  it('manche 2 : poser sur sa propre pile est permis, sur la pile d’une autre maison refusé', () => {
+    const m = table(['comtesse', 'comtesse', 'comtesse']);
+    const [x, y] = order(m);
+    while (m.state.phase === 'resolution') m.act(m.active[0]!, 'masque', { garder: true });
+    expect(m.active).toEqual([y]);
+    const card = give(m, y, 'garde');
+    expect(err(m.tryAct(y, 'poser', { card, where: { k: 'pile', i: 0 } }))).toBe('Tu ne peux pas poser ici.');
+    m.act(y, 'poser', { card, where: { k: 'pile', i: 1 } });
+    expect(m.state.c[1]!.map((v) => v.owner)).toEqual([y, y]);
+    expect(m.state.c[0]).toHaveLength(1);
+    expect(x).not.toBe(y);
+  });
+
+  it('curseur : la carte découverte sous une carte qui part est résolue juste après (piles à gauche disparues)', () => {
+    const m = table(['comtesse', 'comtesse', 'comtesse']);
+    const [x, y, z] = order(m);
+    while (m.state.phase === 'resolution') m.act(m.active[0]!, 'masque', { garder: true });
+    m.act(y, 'poser', { card: give(m, y, 'poison'), where: { k: 'pile', i: 1 } });
+    m.act(z, 'poser', { card: give(m, z, 'comtesse'), where: where('droite') });
+    m.act(x, 'poser', { card: give(m, x, 'comtesse'), where: where('droite') });
+    m.act(x, 'masque', { garder: true }); // pile 0
+    m.act(y, 'masque', { garder: false }); // Poison élimine la pile 0 (disparaît) : il part, découvre la carte dessous
+    m.act(y, 'cible', { choice: { target: 0 } });
+    expect(m.state.c.map((p) => p.length)).toEqual([1, 1, 1, 1]);
+    expect(m.state.current).toBe(0);
+    expect(m.state.c[0]![0]!.owner).toBe(y);
+    expect(m.view(y).view.waiting).toEqual({ who: y, k: 'masque' });
+  });
+
+  it('curseur : Poison en 3e position élimine la 1re ; la carte suivante est encore résolue', () => {
+    const m = mk(4);
+    const [a, b, c, d] = order(m) as unknown as [string, string, string, string];
+    m.act(a, 'poser', { card: give(m, a, 'comtesse'), where: where('centre') });
+    m.act(b, 'poser', { card: give(m, b, 'comtesse'), where: where('droite') });
+    m.act(c, 'poser', { card: give(m, c, 'poison'), where: where('droite') });
+    m.act(d, 'poser', { card: give(m, d, 'comtesse'), where: where('droite') });
+    m.act(a, 'masque', { garder: true });
+    m.act(b, 'masque', { garder: true });
+    m.act(c, 'masque', { garder: false });
+    m.act(c, 'cible', { choice: { target: 0 } });
+    expect(m.state.c.map((p) => p[0]!.owner)).toEqual([b, d]);
+    expect(m.state.current).toBe(1);
+    expect(m.view(d).view.waiting).toEqual({ who: d, k: 'masque' });
+  });
+
+  it('legalActions = exactement les coups acceptés (parties aléatoires, états cible compris)', () => {
+    let sawCible = false;
+    for (const [players, seed] of [[3, 'l1'], [3, 'l2'], [2, 'l3'], [4, 'l4']] as const) {
+      const m = mk(players, seed);
+      let r = 12345 + seed.charCodeAt(1);
+      const rnd = (n: number): number => { r = (r * 1103515245 + 12345) % 2147483648; return r % n; };
+      for (let step = 0; step < 400 && m.result === undefined; step++) {
         const p = m.active[0]!;
-        const acts = legalFor(p);
+        const acts = rules.legalActions!(m.state, p);
         expect(acts.length).toBeGreaterThan(0);
-        // chaque coup légal est accepté (sur copie : tryAct n'avance pas si refusé, mais avance si accepté ; on teste le premier)
-        for (const a of acts.slice(1)) {
-          const m2 = mk(players, 'legal');
+        for (const q of m.state.seats) if (q !== p) expect(rules.legalActions!(m.state, q)).toEqual([]);
+        if (acts[0]!.name === 'cible') sawCible = true;
+        // un `poser` hors liste (pile d'une autre maison) est refusé
+        for (const card of m.state.hands[p]!) m.state.c.forEach((pile, i) => {
+          if (pile.at(-1)!.house === card.house) return;
+          const w = { k: 'pile', i };
+          expect(acts.some((x) => x.name === 'poser' && JSON.stringify(x.payload) === JSON.stringify({ card: card.id, where: w }))).toBe(false);
+          expect(m.tryAct(p, 'poser', { card: card.id, where: w }).ok).toBe(false);
+        });
+        // chaque coup légal est accepté (rejoué sur une copie)
+        for (const a of [acts[0]!, acts[acts.length - 1]!]) {
+          const m2 = mk(players, seed);
           for (const l of m.log) m2.act(l.player, l.name, l.payload);
-          const r = m2.tryAct(p, a.name, a.payload);
-          expect(r.ok ? 'ok' : JSON.stringify([a, r.error])).toBe('ok');
+          expect(m2.tryAct(p, a.name, a.payload).ok).toBe(true);
         }
-        // et un coup hors de la liste est refusé
-        expect(m.tryAct(p, 'cible', { choice: { target: 99 } }).ok).toBe(false);
-        m.act(p, acts[0]!.name, acts[0]!.payload);
+        const pick = acts[rnd(acts.length)]!;
+        m.act(p, pick.name, pick.payload);
       }
+      expect(m.result).toBeDefined();
     }
+    expect(sawCible).toBe(true);
   });
 });
