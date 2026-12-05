@@ -74,10 +74,10 @@ export function choices(c: Cortege, i: number, _scores: Record<string, number>):
     .flatMap((copy) => own(top(c, copy).p, c, i).map((o) => ({ copy, ...o })));
 }
 
-/** Démasque la carte en i : la Faveur posée dessus va à son propriétaire. Renvoie la Faveur encaissée (à passer à `act`). */
+/** Démasque la carte en i : la Faveur posée dessus va à son propriétaire (sauf Traquenard : perdue). Renvoie la Faveur encaissée (à passer à `act`). */
 export function unmask(s: { c: Cortege; scores: Record<string, number> }, i: number): number {
   const v = top(s.c, i);
-  const gained = v.favor;
+  const gained = v.p === 'traquenard' ? 0 : v.favor; // Traquenard démasqué : sa Faveur est perdue
   v.masked = false;
   v.favor = 0;
   s.scores[v.owner] = (s.scores[v.owner] ?? 0) + gained;
@@ -133,7 +133,7 @@ export function act(s: { c: Cortege; scores: Record<string, number>; out: Invite
     case 'decret': if (mover) {
       detach(mover); // la carte dessous redevient le dessus ; le déplacé repart seul, intact
       c.splice(ch.to ?? c.length, 0, [mover]);
-      log.push(`${nm(me)} déplace ${nm(mover)}.`);
+      log.push(`${nm(me)} déplace ${mover.masked ? `une carte (${HOUSES[mover.house]!.name})` : nm(mover)}.`);
     } break;
     case 'traquenard': gain(me.owner, 1); log.push(`${nm(me)} gagne 1 Faveur.`); break;
     case 'complot': gain(me.owner, gained); log.push(`${nm(me)} gagne encore ${gained} Faveur.`); break;

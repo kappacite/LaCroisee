@@ -175,7 +175,8 @@ describe('Traquenard', () => {
     const m = mk([[mine]]);
     const g = unmask(m, 0);
     act(m, 0, {}, g);
-    expect(m.scores.p0).toBe(4); // 3 de Faveur encaissée + 1
+    expect(g).toBe(0);
+    expect(m.scores.p0).toBe(1); // Faveur perdue, +1 seulement
     expect(m.c).toHaveLength(0);
   });
 });
@@ -208,4 +209,29 @@ it('choices est cohérent avec act : chaque choix s applique sans exception', ()
       expect(() => act(s, 1, ch, 1)).not.toThrow();
     }
   }
+});
+
+describe('journal et copies', () => {
+  it('le journal ne nomme jamais une carte masquée (Décret déplaçant une carte masquée)', () => {
+    const hidden = inv('poison', 1, 'p1', true, 2);
+    const s = mk([[inv('garde', 0)], [hidden], [inv('decret', 2)]]);
+    const log = act(s, 2, { target: 1, to: 0 }, 0).join(' | ');
+    expect(log).not.toContain('Poison');
+    expect(log).toContain('Saphir');
+    expect(hidden.masked).toBe(true);
+    expect(hidden.favor).toBe(2);
+  });
+
+  it('Comédien copie le Décret (to) et l Espionne', () => {
+    const c: Cortege = [[inv('garde', 1)], [inv('comedien', 0)], [inv('decret', 2)]];
+    expect(choices(c, 1, {}).filter((o) => o.copy === 2 && o.target === 0).map((o) => [o.target, o.to])).toEqual([[0, 0], [0, 1], [0, 2]]);
+    const s = mk(c);
+    act(s, 1, { copy: 2, target: 0, to: 1 }, 0);
+    expect(names(s.c)).toEqual(['decret']);
+    const e: Cortege = [[inv('espionne', 1)], [inv('comedien', 0, 'p0')], [inv('garde', 2, 'p2')]];
+    expect(choices(e, 1, {})).toEqual([{ copy: 0, target: 0 }, { copy: 0, target: 2 }]);
+    const t = mk(e, { p2: 2 });
+    act(t, 1, { copy: 0, target: 2 }, 0);
+    expect(t.scores).toMatchObject({ p0: 1, p2: 1 });
+  });
 });
