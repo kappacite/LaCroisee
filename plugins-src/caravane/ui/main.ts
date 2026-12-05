@@ -5,7 +5,7 @@ import './style.css';
 import { connect, type GameClient } from '@webgames/sdk/client';
 import type { View } from '../src/rules.ts';
 import {
-  cardName, lanternOptions, passTargets, playable, sameCard, suitName, trickWinner, type Card, type Contract, type Lantern, type LanternPos, type Seat, type Trick,
+  cardName, lanternAllowed, lanternOptions, passTargets, playable, sameCard, suitName, trickWinner, type Card, type Contract, type Lantern, type LanternPos, type Seat, type Trick,
 } from '../src/core.ts';
 import { MISSIONS, REGIONS, regionOf, ruleLabel, type Mission, type Rule } from '../src/missions.ts';
 import { SEATS, carte, chefSvg, contrat, el, feuSvg, lanterneSvg, sceau, svg } from './art.ts';
@@ -55,14 +55,16 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
   let jeu: { card: Card; fantome: boolean } | null = null; // carte choisie pour « Jouer »
   let lant: { open: boolean; card: Card | null; pos: LanternPos | null } = { open: false, card: null, pos: null };
   let revoir = false;
+  let relance: number | null = null; // étape à relancer dès le retour sur la route (Retenter / Étape suivante)
   let pliKey = '';
   let error = '';
   let errTimer: ReturnType<typeof setTimeout> | undefined;
   const rerender = (): void => { if (last) render(last); };
 
   /** Chaîne des règles (« @{id} », « Fantôme ») → texte avec les pseudos ; toujours affichée par textContent. */
-  // Une seule passe : un joueur dont le pseudo est « Fantôme » n'est pas renommé.
-  const say = (s: string): string => s.replace(/@\{([^}]*)\}|\bFantôme\b/g, (_, id: string | undefined) => (id === undefined ? 'Voyageur fantôme' : client.nameOf(id)));
+  // Une seule passe : un joueur dont le pseudo est « Fantôme » n'est pas renommé. Majuscule en début de phrase seulement.
+  const say = (s: string): string => s.replace(/@\{([^}]*)\}|\bFantôme\b/g, (_, id: string | undefined, at: number) =>
+    (id !== undefined ? client.nameOf(id) : /(^|[·.]\s*)$/.test(s.slice(0, at)) ? 'Voyageur fantôme' : 'voyageur fantôme'));
   const nom = (s: Seat): string => (s === 'fantome' ? 'Voyageur fantôme' : client.nameOf(s));
   const humans = (v: View): string[] => (v.seats.length ? v.seats.filter((s) => s !== 'fantome') : client.players.map((p) => p.id));
   const mission = (v: View): Mission => MISSIONS[(v.mission ?? 1) - 1]!;
@@ -109,8 +111,13 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const s = section(`Étape ${m.n}`);
     s.append(el('div', 'cv-sec-l', `${plural(m.contracts, 'contrat')}${m.tokens.length ? ` · sceaux ${m.tokens.join(', ')}` : ''}`));
     for (const r of m.rules) s.append(el('div', 'cv-sec-s', say(ruleLabel(r))));
+    if (v.souffrant) s.append(el('div', 'cv-sec-l', `Voyageur souffrant : ${nom(v.souffrant)}`));
+    if (v.porteur) s.append(el('div', 'cv-sec-l', `Premier et dernier pli : ${nom(v.porteur)}`));
     return s;
   }
+  /** Rôle désigné par le chef, rappelé sur le siège. */
+  const roles = (v: View, s: Seat): string[] =>
+    [...(s === v.souffrant ? ['souffrant, ne remporte aucun pli'] : []), ...(s === v.porteur ? ['premier et dernier pli'] : [])];
   function alertBox(): HTMLElement | null {
     if (!error) return null;
     const a = el('div', 'wg-toast cv-toast', error);
@@ -486,14 +493,15 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     if (s === v.chef) top.append(chefBadge('chef'));
     const wins = v.wins[s] ?? 0;
     const parts: string[] = [];
-    if (s === 'fantome') parts.push('guidé par le chef', plural(v.fantome?.piles ?? 0, 'pile'));
+    if (s === 'fantome') parts.push('guidé par le chef', plural(v.fantome?.piles.length ?? 0, 'pile'));
     else {
       const ls = v.lanterns[s];
       parts.push(plural(v.handCounts[s] ?? 0, 'carte'), !ls || ls === 'disponible' ? 'lanterne prête' : ls.played ? 'lanterne utilisée' : 'lanterne levée');
     }
     if (wins) parts.push(`${plural(wins, 'pli')} remporté${wins > 1 ? 's' : ''}`);
     if (v.trick?.leader === s && v.trick.plays.length) parts.push('a entamé');
-    if (!v.contracts.some((c) => c.owner === s)) parts.push('aucun contrat');
+    parts.push(...roles(v, s));
+    if (s !== v.souffrant && !v.contracts.some((c) => c.owner === s)) parts.push('aucun contrat');
     id.append(top, el('span', 'cv-muted cv-small', parts.join(' · ')));
     box.append(id, contratsDe(v, s));
     const l = s === 'fantome' ? undefined : v.lanterns[s];
@@ -502,8 +510,11 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       const piles = el('div', 'cv-piles');
       piles.dataset.fantome = '';
       piles.setAttribute('role', 'group');
-      piles.setAttribute('aria-label', 'Cartes visibles du voyageur fantôme (une carte cachée peut se trouver dessous)');
-      v.fantome.visible.forEach((c, i) => {
+      piles.setAttribute('aria-label', 'Piles du voyageur fantôme');
+      v.fantome.piles.forEach(({ top: c, hidden }, i) => {
+        const pile = el('div', 'cv-pile');
+        pile.dataset.pile = '';
+        if (hidden) pile.append(at(carte(null, 48), 'position:absolute;left:4px;top:5px'));
         const ok = !!fant && fant.can(c);
         const on = !!jeu && jeu.fantome && sameCard(jeu.card, c);
         const b = btn('', `cv-carte-b${on ? ' is-sel' : ''}${fant && !ok ? ' is-off' : ''}`, () => { if (ok) { jeu = { card: c, fantome: true }; rerender(); } });
@@ -512,7 +523,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
         b.setAttribute('aria-pressed', String(on));
         b.setAttribute('aria-label', `${cardName(c)}${fant && !ok ? ', non jouable' : ''}`);
         b.append(carte(c, 48, { lueur: ok }));
-        piles.append(b);
+        pile.append(b);
+        piles.append(pile);
       });
       box.append(piles);
     }
@@ -626,7 +638,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const myTurn = toPlay === me && !pending;
     const ghostTurn = toPlay === 'fantome' && me === v.chef && !pending;
     const okHand = myTurn ? playable(v.hand, led) : [];
-    const okGhost = ghostTurn && v.fantome ? playable(v.fantome.visible, led) : [];
+    const okGhost = ghostTurn && v.fantome ? playable(v.fantome.piles.map((x) => x.top), led) : [];
     const holds = (cs: Card[], c: Card): boolean => cs.some((x) => sameCard(x, c));
 
     page.append(head(v, `Pli ${v.trickNo} sur ${v.totalTricks}`, tr && plays[0] ? `Entame : ${nom(tr.leader)} · ${suitName(plays[0].card.s)} demandé` : ''));
@@ -662,11 +674,17 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const id = el('div', 'cv-row');
     id.append(pill(v, me, me, 'cv-pill cv-pill--l'));
     if (me === v.chef) id.append(chefBadge('chef'));
-    moi.append(id, contratsDe(v, me));
+    moi.append(id);
+    if (roles(v, me).length) moi.append(el('span', 'cv-muted cv-small', roles(v, me).join(' · ')));
+    moi.append(contratsDe(v, me));
     const ml = v.lanterns[me];
     if (ml && ml !== 'disponible') moi.append(lanterneDe(ml));
     else if (v.canLantern) moi.append(focusKey(btn('Lever la lanterne', 'cv-btn-ghost', () => { lant = { open: true, card: null, pos: null }; rerender(); }), 'lanterne'));
-    else if (ml === 'disponible') moi.append(el('span', 'cv-muted cv-small', 'Lanterne : avant la première carte d’un pli'));
+    else if (ml === 'disponible') {
+      const silence = mission(v).rules.find((r) => r.k === 'silenceAvant') as { n: number } | undefined;
+      const tot = silence && !lanternAllowed(mission(v), v.trickNo - 1);
+      moi.append(el('span', 'cv-muted cv-small', tot ? `Lanterne : pas avant le pli ${silence.n}` : 'Lanterne : avant la première carte d’un pli'));
+    }
     page.append(moi);
 
     // Ma main : seules les cartes jouables sont actives.
@@ -712,8 +730,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     act.append(jouer, wait);
     page.append(act);
 
-    // Colonne de droite : feu, ordre des livraisons, journal, dernier pli.
+    // Colonne de droite : étape, feu, ordre des livraisons, journal, dernier pli.
     const aside = el('aside', 'cv-aside');
+    aside.append(etapeSec(v));
     if (v.canDistress || (v.distress && (!v.distress.done || (v.trickNo === 1 && !plays.length)))) aside.append(feuPanel(v, me));
     aside.append(ordreSec(v, me), journal(v));
     const rv = focusKey(btn('Revoir le dernier pli', 'cv-btn-ghost', () => { revoir = true; rerender(); }), 'revoir');
@@ -748,7 +767,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const n = v.mission ?? 1;
     const o = v.outcome;
     const essais = v.attempts[String(n)] ?? 1;
-    const retour = focusKey(btn('Retour à la route', 'cv-btn-ghost cv-btn-l', () => { routeSel = null; client.act('continuer', {}); }), 'route');
+    const retour = focusKey(btn('Retour à la route', 'cv-btn-ghost cv-btn-l', () => { routeSel = null; relance = null; client.act('continuer', {}); }), 'route');
     if (o?.status === 'win') {
       const page = screen('cv-fin cv-reussite');
       page.append(svg('0 0 1366 768', `<g fill="#F4C969" opacity=".7"><circle cx="140" cy="90" r="1.4"/><circle cx="320" cy="60" r="1"/><circle cx="1040" cy="80" r="1.6"/><circle cx="1220" cy="150" r="1"/><circle cx="900" cy="40" r="1.1"/><circle cx="520" cy="120" r=".9"/></g>
@@ -770,7 +789,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
         row.append(col);
       }
       const btns = el('div', 'cv-fin-btns');
-      if (n < 50) btns.append(focusKey(btn(`Étape ${n + 1}`, 'cv-btn-or cv-btn-l', () => { routeSel = n + 1; client.act('continuer', {}); }), 'suivante'));
+      if (n < 50) btns.append(focusKey(btn(`Étape ${n + 1}`, 'cv-btn-or cv-btn-l', () => { routeSel = n + 1; relance = n + 1; client.act('continuer', {}); }), 'suivante'));
       btns.append(retour);
       page.append(hero, row, btns);
       return page;
@@ -780,8 +799,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const reason = o?.status === 'fail' ? o.reason : '';
     const hero = el('div', 'cv-hero cv-hero--echec');
     hero.append(el('div', 'cv-hero-k is-braise', `Étape ${n} · tentative ${essais}`), el('h1', 'cv-hero-t', 'La caravane s’égare'), el('p', 'cv-hero-p', 'Personne n’a démérité seul : on repart ensemble.'));
-    // Le contrat en cause, s'il se lit dans la raison (sa carte, ou son sceau).
-    const culprit = v.contracts.find((c) => reason.includes(cardName(c.card))) ?? v.contracts.find((c) => c.token && reason.includes(`sceau ${c.token}`));
+    // Le contrat en cause, désigné par les règles.
+    const culprit = o?.status === 'fail' && o.contract !== undefined ? v.contracts[o.contract] : undefined;
     const box = el('section', 'cv-echec-box');
     box.setAttribute('role', 'alert');
     const art = el('div', 'cv-row cv-echec-art');
@@ -802,7 +821,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     };
     stats.append(stat('Contrats livrés', `${v.contracts.filter((c) => c.doneAt !== null).length} sur ${v.contracts.length}`), stat('Plis joués', `${v.trickNo} sur ${v.totalTricks}`), stat('Prochaine tentative', String(essais + 1)));
     const btns = el('div', 'cv-fin-btns');
-    btns.append(focusKey(btn('Retenter l’étape', 'cv-btn-or cv-btn-l', () => { routeSel = n; client.act('continuer', {}); }), 'retenter'));
+    btns.append(focusKey(btn('Retenter l’étape', 'cv-btn-or cv-btn-l', () => { routeSel = n; relance = n; client.act('continuer', {}); }), 'retenter'));
     if (v.lastTrick) btns.append(focusKey(btn('Revoir le dernier pli', 'cv-btn-ghost cv-btn-l', () => { revoir = true; rerender(); }), 'revoir'));
     btns.append(retour);
     page.append(hero, box, stats, btns);
@@ -840,6 +859,11 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     root.dataset.screen = v.phase;
     stage.replaceChildren(page);
     if (fk) stage.querySelector<HTMLElement>(`[data-focus="${fk}"]`)?.focus(); // le focus survit au rendu
+    if (v.phase !== 'fin') {
+      const go = relance;
+      relance = null;
+      if (go !== null && v.phase === 'route' && pv.result === undefined && v.unlocked.includes(go)) client.act('partir', { mission: go });
+    }
   }
 
   client.onView((pv) => { last = pv; render(pv); });

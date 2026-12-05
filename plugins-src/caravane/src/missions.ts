@@ -48,7 +48,7 @@ export function ruleLabel(r: Rule): string {
     case 'souffrant': return 'Voyageur souffrant : désigné par le chef, il ne prend aucun contrat et ne doit remporter aucun pli.';
     case 'ventDeSable': return 'Vent de sable : la lanterne est voilée.';
     case 'chefDecide': return 'Le chef répartit tous les contrats lui-même, après un simple oui ou non de chacun.';
-    case 'chacunUnPli': return 'Chaque voyageur doit remporter au moins un pli.';
+    case 'chacunUnPli': return 'Chaque voyageur (voyageur fantôme compris) doit remporter au moins un pli.';
     case 'chefAuPlusUn': return 'Le chef doit remporter au plus un pli.';
     case 'premierParEtoile': return 'Le premier pli doit être remporté par une étoile.';
     case 'chefSansRien': return 'Le chef ne prend aucun contrat et ne doit remporter aucun pli.';

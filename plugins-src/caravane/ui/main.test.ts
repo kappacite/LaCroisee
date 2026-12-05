@@ -215,7 +215,7 @@ describe('ui caravane', () => {
   it('fantôme : le chef clique une carte visible et envoie jouer {card, pourFantome:true}', () => {
     const { root, client, show } = setup();
     show(plis({
-      seats: ['a', 'b', 'fantome'], fantome: { visible: [C('indigo', 2), C('sel', 5)], piles: 2 },
+      seats: ['a', 'b', 'fantome'], fantome: { piles: [{ top: C('indigo', 2), hidden: true }, { top: C('sel', 5), hidden: false }] },
       trick: { leader: 'b', plays: [{ seat: 'b', card: C('indigo', 6) }], winner: null },
     }));
     const fc = [...root.querySelectorAll<HTMLButtonElement>('[data-fantome] button')];
@@ -224,6 +224,70 @@ describe('ui caravane', () => {
     click(fc[0]!);
     click(root.querySelector('[data-jouer]')!);
     expect(client.act).toHaveBeenCalledWith('jouer', { card: { s: 'indigo', v: 2 }, pourFantome: true });
+    // un dos exactement sous chaque pile qui cache une carte
+    const piles = [...root.querySelectorAll('[data-fantome] [data-pile]')];
+    expect(piles.map((x) => x.querySelectorAll('[aria-label="Carte face cachée"]').length)).toEqual([1, 0]);
+  });
+
+  it('pli : règles de l étape, souffrant et porteur visibles (colonne et sièges)', () => {
+    const { root, show } = setup();
+    show(plis({ mission: 6, souffrant: 'b', contracts: [K(C('safran', 1), 'a'), K(C('the', 5), 'c')] }));
+    const aside = root.querySelector('.cv-aside')!;
+    expect(aside.textContent).toContain('Étape 6');
+    expect(aside.textContent).toContain('Voyageur souffrant : désigné par le chef');
+    expect(aside.textContent).toContain('Voyageur souffrant : <img src=x>');
+    expect(root.querySelector('[data-siege="b"]')!.textContent).toContain('souffrant');
+    expect(root.querySelector('[data-siege="b"]')!.textContent).not.toContain('aucun contrat');
+    show(plis({ mission: 24, seats: ['a', 'b', 'fantome'], porteur: 'fantome', fantome: { piles: [] }, contracts: [K(C('safran', 1), 'a')] }));
+    expect(root.querySelector('.cv-aside')!.textContent).toContain('Premier et dernier pli : Voyageur fantôme');
+    expect(root.querySelector('[data-siege="fantome"]')!.textContent).toContain('premier et dernier pli');
+    show(plis({ mission: 24, porteur: 'a', contracts: [K(C('safran', 1), 'b')] }));
+    expect(root.querySelector('.cv-moi-pli')!.textContent).toContain('premier et dernier pli');
+  });
+
+  it('pli : silence des lanternes → « Lanterne : pas avant le pli N »', () => {
+    const { root, show } = setup();
+    show(plis({ mission: 8, trickNo: 1, trick: { leader: 'a', plays: [], winner: null } }));
+    expect(root.querySelector('.cv-moi-pli')!.textContent).toContain('Lanterne : pas avant le pli 3');
+    show(plis({ mission: 1, trickNo: 1 }));
+    expect(root.querySelector('.cv-moi-pli')!.textContent).toContain('Lanterne : avant la première carte d’un pli');
+  });
+
+  it('say : « Fantôme » en milieu de phrase → « voyageur fantôme »', () => {
+    const { root, fail, show } = setup();
+    show(round());
+    fail('@{b} a remporté Thé 5, promis à Fantôme.');
+    expect(root.querySelector('[role="alert"]')!.textContent).toBe('<img src=x> a remporté Thé 5, promis à voyageur fantôme.');
+    fail('Fantôme a remporté Thé 5, promis à @{a}.');
+    expect(root.querySelector('[role="alert"]')!.textContent).toBe('Voyageur fantôme a remporté Thé 5, promis à Anouk.');
+  });
+
+  it('fin : le contrat rompu est celui indiqué par l issue (sceau ›› ne désigne pas ›)', () => {
+    const { root, show } = setup();
+    const contracts = [K(C('safran', 1), 'a', '›'), K(C('the', 5), 'b', '››')];
+    show(plis({ phase: 'fin', trick: null, contracts, outcome: { status: 'fail', reason: 'Le sceau ›› est livré avant le sceau ›.', contract: 1 } }));
+    expect(root.querySelector('[aria-label*="Thé 5"][aria-label*="perdu"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label*="Safran 1"][aria-label*="perdu"]')).toBeNull();
+  });
+
+  it('fin : Retenter et Étape suivante relancent l étape dès le retour sur la route ; Retour non', () => {
+    const { root, client, show } = setup();
+    const fin = (o: View['outcome']) => plis({ phase: 'fin', trick: null, mission: 5, outcome: o });
+    show(fin({ status: 'fail', reason: 'Plis épuisés.' }));
+    click(button(root, 'Retenter l’étape')!);
+    expect(client.act).toHaveBeenLastCalledWith('continuer', {});
+    show(view({ unlocked: [1, 2, 3, 4, 5], won: [1, 2, 3, 4] }));
+    expect(client.act).toHaveBeenLastCalledWith('partir', { mission: 5 });
+    show(fin({ status: 'win' }));
+    click(button(root, 'Étape 6')!);
+    show(view({ unlocked: [1, 2, 3, 4, 5, 6], won: [1, 2, 3, 4, 5] }));
+    expect(client.act).toHaveBeenLastCalledWith('partir', { mission: 6 });
+    client.act.mockClear();
+    show(fin({ status: 'win' }));
+    click(button(root, 'Retour à la route')!);
+    show(view({ unlocked: [1, 2, 3, 4, 5, 6], won: [1, 2, 3, 4, 5] }));
+    show(view({ unlocked: [1, 2, 3, 4, 5, 6], won: [1, 2, 3, 4, 5] }));
+    expect(client.act.mock.calls).toEqual([['continuer', {}]]);
   });
 
   it('lanterne : les positions fausses sont désactivées ; vent de sable masque les positions', () => {
@@ -252,7 +316,7 @@ describe('ui caravane', () => {
 
   it('fin : échec affiche la raison et Retenter envoie continuer', () => {
     const { root, client, show } = setup();
-    show(plis({ phase: 'fin', trick: null, trickNo: 5, outcome: { status: 'fail', reason: '@{b} a remporté Thé 5, promis à @{a}.' } }));
+    show(plis({ phase: 'fin', trick: null, trickNo: 5, outcome: { status: 'fail', reason: '@{b} a remporté Thé 5, promis à @{a}.', contract: 1 } }));
     expect(root.textContent).toContain('<img src=x> a remporté Thé 5, promis à Anouk.');
     expect(root.querySelector('img')).toBeNull();
     expect(root.querySelector('[aria-label*="Thé 5"][aria-label*="perdu"]')).not.toBeNull();

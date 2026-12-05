@@ -3,7 +3,7 @@ import { createTestMatch } from '@webgames/sdk/testing';
 import { applyAction, createMatch, deterministic, type ActionIntent, type GameDefinition } from '@webgames/sdk';
 import rules from './rules.ts';
 import type { State, View } from './rules.ts';
-import { deck, type Card } from './core.ts';
+import { cardName, deck, type Card } from './core.ts';
 
 type M = ReturnType<typeof createTestMatch<State, View>>;
 const C = (s: Card['s'], v: number): Card => ({ s, v });
@@ -32,7 +32,7 @@ describe('rules', () => {
   it('seule l étape 1 est débloquée ; partir incrémente les tentatives', () => {
     const m = createTestMatch(rules, { players: 3 });
     expect(view(m, '0').unlocked).toEqual([1]);
-    expect(m.tryAct('0', 'partir', { mission: 2 }).ok).toBe(false);
+    expect(err(m.tryAct('0', 'partir', { mission: 2 }))).toBe('Cette étape n’est pas débloquée.');
     m.act('1', 'partir', { mission: 1 });
     expect(m.state.attempts).toEqual({ '1': 1 });
     expect(m.state.phase).toBe('repartition');
@@ -89,6 +89,7 @@ describe('rules', () => {
     expect(m.tryAct(chef, 'designer', { role: 'souffrant', seat: chef }).ok).toBe(false);
     expect(m.tryAct(chef, 'designer', { role: 'porteur', seat: a }).ok).toBe(false);
     m.act(chef, 'designer', { role: 'souffrant', seat: a });
+    expect(view(m, a).log.at(-1)).toBe(`@{${a}} est désigné voyageur souffrant.`);
     draftAll(m);
     expect(r(m).contracts.every((c) => c.owner !== a)).toBe(true);
 
@@ -96,6 +97,7 @@ describe('rules', () => {
     p.act(r(p).chef, 'designer', { role: 'porteur', seat: 'fantome' });
     expect(p.state.phase).toBe('repartition');
     expect(view(p, '0').porteur).toBe('fantome');
+    expect(view(p, '0').log.at(-1)).toBe('Fantôme doit remporter le premier et le dernier pli.');
   });
 
   it('décision du chef : proposer → réponses → attribuer ; attribuer avant toutes les réponses est refusé', () => {
@@ -165,7 +167,7 @@ describe('rules', () => {
     expect(view(m, q).lanterns[q]).toBe('disponible');
     expect(view(m, p).canLantern).toBe(false);
     expect(view(m, q).canLantern).toBe(true);
-    expect(view(m, '0').log.at(-1)).toContain(`@{${p}}`);
+    expect(view(m, '0').log.at(-1)).toBe(`@{${p}} lève sa lanterne : Thé 7, sa plus forte.`);
     m.act(chef, 'jouer', { card: r(m).hands[chef]![0]! });
     expect(view(m, q).canLantern).toBe(false);
     const card = r(m).hands[q]!.find((c) => c.s !== 'etoile')!;
@@ -254,7 +256,9 @@ describe('rules', () => {
   it('feu interdit après une lanterne', () => {
     const m = start(15); // vent de sable : pos null toujours valide
     draftAll(m);
-    m.act('1', 'lanterne', { card: r(m).hands['1']!.find((c) => c.s !== 'etoile')!, pos: null });
+    const shown = r(m).hands['1']!.find((c) => c.s !== 'etoile')!;
+    m.act('1', 'lanterne', { card: shown, pos: null });
+    expect(view(m, '0').log.at(-1)).toBe(`@{1} lève sa lanterne voilée : ${cardName(shown)}.`);
     expect(m.tryAct('0', 'feu', { dir: 'gauche' }).ok).toBe(false);
     expect(view(m, '0').canDistress).toBe(false);
   });
@@ -268,7 +272,13 @@ describe('rules', () => {
     for (const p of r(m).piles) if (p.under) expect(v).not.toContain(JSON.stringify(p.under));
     const vw = view(m, '0');
     expect(vw.hand).toEqual(r(m).hands['0']);
-    expect(vw.fantome).toEqual({ visible: r(m).piles.map((p) => p.top), piles: 7 });
+    expect(vw.fantome).toEqual({ piles: r(m).piles.map((p) => ({ top: p.top, hidden: true })) });
+    expect(JSON.stringify(vw)).not.toContain('under');
+    // la carte du dessus jouée : la carte cachée apparaît, la pile n'a plus de dos ; une pile vide disparaît
+    r(m).piles[0] = { top: C('sel', 1), under: null };
+    r(m).piles[1] = { top: null, under: null };
+    expect(view(m, '0').fantome!.piles.slice(0, 2)).toEqual([{ top: C('sel', 1), hidden: false }, { top: r(m).piles[2]!.top, hidden: true }]);
+    expect(view(m, '0').fantome!.piles).toHaveLength(6);
     expect(vw.handCounts).toEqual({ '0': 13, '1': 13 });
 
     const t = start(1, 3);
@@ -311,7 +321,7 @@ describe('rules', () => {
     expect(w.m.state.won).toEqual([1]);
 
     const f = setup('other');
-    expect(view(f.m, '0').outcome).toEqual({ status: 'fail', reason: `@{${f.chef}} a remporté Sel 9, promis à @{${f.a}}.` });
+    expect(view(f.m, '0').outcome).toEqual({ status: 'fail', reason: `@{${f.chef}} a remporté Sel 9, promis à @{${f.a}}.`, contract: 0 });
     f.m.act('0', 'continuer', {});
     expect(f.m.state.won).toEqual([]);
     f.m.act('1', 'terminer', {});

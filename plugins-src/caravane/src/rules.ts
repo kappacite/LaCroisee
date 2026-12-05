@@ -23,7 +23,7 @@ export interface State {
 export interface View {
   phase: Phase; won: number[]; unlocked: number[]; attempts: Record<string, number>;
   mission: number | null; seats: Seat[]; chef: PlayerId | null; me: PlayerId;
-  hand: Card[]; handCounts: Record<string, number>; fantome: { visible: Card[]; piles: number } | null;
+  hand: Card[]; handCounts: Record<string, number>; fantome: { piles: { top: Card; hidden: boolean }[] } | null; // hidden : une carte (jamais montrée) dessous
   contracts: Contract[]; souffrant: Seat | null; porteur: Seat | null;
   draft: { turn: Seat | null; offer: number | null; answers: Record<PlayerId, boolean | null> } | null;
   trick: Trick | null; lastTrick: Trick | null; wins: Record<string, number>; trickNo: number; totalTricks: number;
@@ -33,8 +33,8 @@ export interface View {
   log: string[]; outcome: Outcome | null;
 }
 
-const NOW = "Ce n'est pas le moment.";
-const TURN = "Ce n'est pas ton tour.";
+const NOW = 'Ce n’est pas le moment.';
+const TURN = 'Ce n’est pas ton tour.';
 const GOODS = ['safran', 'indigo', 'the', 'sel'] as const;
 const POS: (LanternPos | null)[] = ['haut', 'milieu', 'bas', null];
 
@@ -67,7 +67,7 @@ type Payload = {
 /** Raison du refus, ou null si `p` peut jouer `action` maintenant. Seule source de vérité pour apply et legalActions. */
 function check(s: State, p: PlayerId, action: string, a: Payload): string | null {
   if (s.ended) return NOW;
-  if (action === 'partir') return s.phase !== 'route' ? NOW : unlocked(s.won).includes(a.mission!) ? null : "Cette étape n'est pas débloquée.";
+  if (action === 'partir') return s.phase !== 'route' ? NOW : unlocked(s.won).includes(a.mission!) ? null : 'Cette étape n’est pas débloquée.';
   if (action === 'terminer') return s.phase === 'route' ? null : NOW;
   if (action === 'continuer') return s.phase === 'fin' ? null : NOW;
   const r = s.round;
@@ -229,7 +229,7 @@ export function roundView(s: State, me: PlayerId): View {
     mission: r.mission, seats: r.seats, chef: r.chef,
     hand: r.hands[me] ?? [],
     handCounts: Object.fromEntries(humans(r).map((p) => [p, r.hands[p]!.length])),
-    fantome: r.seats.includes('fantome') ? { visible: visible(r.piles), piles: r.piles.filter((x) => x.top).length } : null,
+    fantome: r.seats.includes('fantome') ? { piles: r.piles.flatMap((x) => (x.top ? [{ top: x.top, hidden: x.under !== null }] : [])) } : null,
     contracts: r.contracts, souffrant: r.souffrant, porteur: r.porteur,
     draft: s.phase === 'repartition' ? { turn: r.turn, offer: r.offer, answers: r.answers } : null,
     trick: r.trick, lastTrick: r.tricks.at(-1) ?? null,
@@ -277,6 +277,7 @@ export default defineGame({
       apply(s, a, ctx) {
         const r = guard(s, ctx, 'designer', a);
         r[a.role] = a.seat;
+        r.log.push(a.role === 'souffrant' ? `${name(a.seat)} est désigné voyageur souffrant.` : `${name(a.seat)} doit remporter le premier et le dernier pli.`);
         if (!(rule(r, 'souffrant') && r.souffrant === null) && !(rule(r, 'premierEtDernier') && r.porteur === null)) enterRepartition(s, r);
         sync(s, ctx);
       },
@@ -353,7 +354,8 @@ export default defineGame({
       apply(s, a, ctx) {
         const r = guard(s, ctx, 'lanterne', a);
         r.lanterns[ctx.player] = { card: a.card, pos: a.pos };
-        r.log.push(`${name(ctx.player)} lève sa lanterne : ${cardName(a.card)}${a.pos ? ` (${a.pos})` : ' (voilée)'}.`);
+        const dit = { haut: 'sa plus forte', milieu: 'sa seule', bas: 'sa plus faible' };
+        r.log.push(a.pos ? `${name(ctx.player)} lève sa lanterne : ${cardName(a.card)}, ${dit[a.pos]}.` : `${name(ctx.player)} lève sa lanterne voilée : ${cardName(a.card)}.`);
         sync(s, ctx);
       },
     },

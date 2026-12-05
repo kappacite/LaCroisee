@@ -68,7 +68,8 @@ export function playFromPiles(piles: Pile[], card: Card): void {
 
 export interface Contract { card: Card; token: Token | null; owner: Seat | null; doneAt: number | null } // doneAt = n° de pli
 export interface Trick { leader: Seat; plays: Play[]; winner: Seat | null }
-export type Outcome = { status: 'continue' } | { status: 'win' } | { status: 'fail'; reason: string };
+// contract : index du contrat en cause, s'il y en a un
+export type Outcome = { status: 'continue' } | { status: 'win' } | { status: 'fail'; reason: string; contract?: number };
 export interface Table { // ce que la vérification lit ; tricks = plis terminés, le dernier vient de se finir
   seats: Seat[]; chef: PlayerId; contracts: Contract[]; tricks: Trick[];
   totalTricks: number; souffrant: Seat | null; porteur: Seat | null;
@@ -100,9 +101,10 @@ function sealFault(x: Contract, i: number, all: Contract[]): string | null {
 }
 
 export function settleTrick(
-  t: Table, m: Mission, name: (s: Seat) => string = (s) => (s === 'fantome' ? 'le voyageur fantôme' : s),
+  t: Table, m: Mission, name: (s: Seat) => string = (s) => (s === 'fantome' ? 'Fantôme' : s),
 ): Outcome {
-  const fail = (reason: string): Outcome => ({ status: 'fail', reason });
+  const fail = (reason: string, x?: Contract): Outcome =>
+    (x ? { status: 'fail', reason, contract: t.contracts.indexOf(x) } : { status: 'fail', reason });
   const i = t.tricks.length - 1;
   const trick = t.tricks[i]!;
   const w = trick.winner!;
@@ -117,13 +119,17 @@ export function settleTrick(
   const here = t.contracts.filter((x) => inTrick(x.card));
   for (const x of here) if (x.owner === w) x.doneAt = i;
   const stolen = here.find((x) => x.owner !== w);
-  if (stolen) return fail(`${name(w)} a remporté ${cardName(stolen.card)}, promis à ${stolen.owner ? name(stolen.owner) : 'personne'}.`);
+  if (stolen) return fail(`${name(w)} a remporté ${cardName(stolen.card)}, promis à ${stolen.owner ? name(stolen.owner) : 'personne'}.`, stolen);
 
   // (2) sceaux
   for (const x of here) {
     const f = sealFault(x, i, t.contracts);
-    if (f) return fail(f);
+    if (f) return fail(f, x);
   }
+  // cire : le sceau k doit être la livraison n°k ; trop de livraisons déjà faites → échec certain
+  const delivered = t.contracts.filter((x) => x.doneAt !== null).length;
+  const late = t.contracts.find((x) => x.doneAt === null && x.token && CIRE.includes(x.token) && delivered > CIRE.indexOf(x.token));
+  if (late) return fail(`Le sceau ${late.token} ne peut plus être la livraison n°${late.token}.`, late);
 
   // (3) règles spéciales
   const winCard = trick.plays.find((p) => p.seat === w)!.card;
@@ -138,7 +144,7 @@ export function settleTrick(
     return fail(`Le premier pli est remporté par ${cardName(winCard)}, pas par une étoile.`);
   }
   if (banned?.cards.some((c) => sameCard(c, winCard))) return fail(`Un pli est remporté par ${cardName(winCard)}.`);
-  if (before && i < before.n && here.length) return fail(`${cardName(here[0]!.card)} est apparu pendant les ${before.n} premiers plis.`);
+  if (before && i < before.n && here.length) return fail(`${cardName(here[0]!.card)} est apparu pendant les ${before.n} premiers plis.`, here[0]);
   if (rule('premierEtDernier') && t.porteur && w !== t.porteur && (i === 0 || last)) {
     return fail(`${name(t.porteur)} n’a pas remporté le ${i === 0 ? 'premier' : 'dernier'} pli.`);
   }

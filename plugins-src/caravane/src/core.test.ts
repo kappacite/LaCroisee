@@ -135,15 +135,33 @@ describe('caravane fin de pli', () => {
   it('cire : contrat sans sceau livré dans le même pli que le 1 → pas d échec', () => {
     expect(run([tr('Malo', ['the', 9], ['the', 1], ['sel', 1])], [k('Malo', 'the', 1, '1'), k('Malo', 'sel', 1)]))
       .toEqual({ status: 'win' });
-    // … mais un sans-sceau avant le 1 → échec
+    // … mais un sans-sceau avant le 1 → échec dès ce pli
     expect(reason(run([tr('Malo', ['sel', 1]), tr('Malo', ['the', 1])], [k('Malo', 'the', 1, '1'), k('Malo', 'sel', 1)])))
-      .toBe('Le sceau 1 n’est pas la livraison n°1.');
+      .toBe('Le sceau 1 ne peut plus être la livraison n°1.');
   });
 
-  it('cire : sans-sceau et 1 au même pli, puis 2 → le 2 est la 3e livraison → échec', () => {
+  it('cire : sans-sceau et 1 au même pli → le 2 ne peut plus être 2e → échec dès ce pli', () => {
     const ks = [k('Malo', 'the', 1, '1'), k('Malo', 'sel', 1), k('Anouk', 'indigo', 1, '2')];
-    expect(reason(run([tr('Malo', ['the', 9], ['the', 1], ['sel', 1]), tr('Anouk', ['indigo', 1])], ks)))
-      .toBe('Le sceau 2 n’est pas la livraison n°2.');
+    const out = run([tr('Malo', ['the', 9], ['the', 1], ['sel', 1]), tr('Anouk', ['indigo', 1])], ks);
+    expect(out).toEqual({ status: 'fail', reason: 'Le sceau 2 ne peut plus être la livraison n°2.', contract: 2 });
+    expect(ks[2]!.doneAt).toBeNull(); // arrêté au premier pli
+  });
+
+  it('cire [1,2,3] : un sans-sceau livré en premier → échec certain à ce pli', () => {
+    const ks = [k('Malo', 'the', 1, '1'), k('Anouk', 'sel', 1, '2'), k('Lea', 'indigo', 1, '3'), k('Malo', 'sel', 5)];
+    const t: Table = { seats: SEATS, chef: 'Malo', contracts: ks, tricks: [tr('Malo', ['sel', 5])], totalTricks: 5, souffrant: null, porteur: null };
+    expect(settleTrick(t, { n: 0, contracts: 4, tokens: ['1', '2', '3'], rules: [] }))
+      .toEqual({ status: 'fail', reason: 'Le sceau 1 ne peut plus être la livraison n°1.', contract: 0 });
+  });
+
+  it('échec : le contrat en cause est indiqué (vol, sceau) ; règle sans contrat → pas d indice', () => {
+    expect(run([tr('Malo', ['the', 7], ['the', 5])], [k('Malo', 'sel', 2), k('Anouk', 'the', 5)])).toMatchObject({ contract: 1 });
+    expect(run([tr('Anouk', ['sel', 1])], [k('Malo', 'the', 1, '›'), k('Anouk', 'sel', 1, '››')])).toMatchObject({ contract: 1 });
+    expect(run([tr('Anouk', ['sel', 3])], [k('Malo', 'the', 1)], [{ k: 'premierParEtoile' }])).not.toHaveProperty('contract');
+  });
+
+  it('noms par défaut : le fantôme s appelle « Fantôme »', () => {
+    expect(reason(run([tr('fantome', ['the', 7], ['the', 5])], [k('Anouk', 'the', 5)]))).toBe('Fantôme a remporté Thé 5, promis à Anouk.');
   });
 
   it('cuivre : ›› avant › → échec ; un sans-sceau peut s intercaler', () => {

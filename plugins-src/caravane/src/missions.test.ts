@@ -36,5 +36,6 @@ describe('missions', () => {
     for (const x of MISSIONS) for (const r of x.rules) expect(ruleLabel(r)).toMatch(/\S.*\.$/);
     expect(ruleLabel({ k: 'silenceAvant', n: 3 })).toBe('Aucune lanterne avant le 3e pli.');
     expect(ruleLabel({ k: 'chefExactement', n: 2 })).toBe('Le chef doit remporter exactement 2 plis.');
+    expect(ruleLabel({ k: 'chacunUnPli' })).toBe('Chaque voyageur (voyageur fantôme compris) doit remporter au moins un pli.');
   });
 });
