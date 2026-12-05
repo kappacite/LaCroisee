@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, deterministic } from '@webgames/sdk';
+import { applyAction, createRandom, deterministic } from '@webgames/sdk';
 import { createTestMatch } from '@webgames/sdk/testing';
 import rules from './rules.ts';
 import type { State, View } from './rules.ts';
@@ -14,14 +14,17 @@ const give = (m: M, p: string, field: 'recrues' | 'gardiens' | 'foyers', ...name
 /** Table nue : plus aucun Foyer, aucune recrue, aucun Gardien éveillé. */
 const bare = (m: M) => { for (const p of m.state.t.seats) Object.assign(m.state.t.p[p]!, { recrues: [], gardiens: [], foyers: [] }); };
 const after = (m: M, p: string) => m.state.t.seats[(m.state.t.seats.indexOf(p) + 1) % m.state.t.seats.length]!;
-/** Une partie dont le premier lancer fait `total` (les dés ne dépendent que de la graine). */
-function rolling(players: number, total: number): M {
-  for (let i = 0; i < 500; i++) {
+/**
+ * Une partie dont les lancers successifs font `totals` : les dés sont les tirages suivants du hasard de la partie
+ * (valable tant que rien d'autre ne tire au hasard entre deux lancers : pas de Cueilleuse, pioche non vide).
+ */
+function rolling(players: number, ...totals: number[]): M {
+  for (let i = 0; i < 30000; i++) {
     const m = mk(players, `r${i}`);
-    const r = deterministic(() => applyAction(rules, m.match, m.state.turn, { name: 'lancer', payload: {} }));
-    if (r.ok && r.match.game.dice![0] + r.match.game.dice![1] === total) return m;
+    const { random } = createRandom([...m.match.rng] as typeof m.match.rng);
+    if (totals.every((t) => random.int(6) + random.int(6) + 2 === t)) return m;
   }
-  throw new Error(`aucune graine ne donne ${total}`);
+  throw new Error(`aucune graine ne donne ${totals.join(', ')}`);
 }
 
 describe('sylve rules', () => {
@@ -108,11 +111,11 @@ describe('sylve rules', () => {
     expect(m.state.t.clairiere).toHaveLength(5);
     expect(m.state.turn).toBe(y);
     expect(m.active).toEqual([y]);
-    expect(m.state).toMatchObject({ rolled: false, recruited: false, awoke: false, onlyActive: false });
+    expect(m.state).toMatchObject({ rolled: false, recruited: false, awoke: false, onlyActive: false, dice: null });
   });
 
   it('Chêne ancien : le joueur rejoue, seules ses cartes s éveillent', () => {
-    const m = rolling(3, 12);
+    const m = rolling(3, 12, 12);
     bare(m);
     const x = m.state.turn, y = after(m, x), z = after(m, y);
     give(m, x, 'gardiens', 'Chêne ancien');
@@ -127,7 +130,13 @@ describe('sylve rules', () => {
     m.act(x, 'lancer', {});
     const lines = m.state.log.slice(n);
     expect(lines.some((l) => l.includes(`@{${y}}`) || l.includes(`@{${z}}`))).toBe(false);
-    while (m.state.replays) { m.act(x, 'finir', {}); m.act(x, 'lancer', {}); } // 12 encore : nouveau tour bonus
+    expect(m.state.dice).toEqual([6, 6]); // 12 encore pendant le tour bonus : un autre tour bonus
+    expect(m.state.replays).toBe(1);
+    m.act(x, 'finir', {});
+    expect([m.state.turn, m.state.onlyActive, m.state.replays, m.state.dice]).toEqual([x, true, 0, null]);
+    m.act(x, 'lancer', {});
+    expect(m.state.replays).toBe(m.state.dice![0] + m.state.dice![1] === 12 ? 1 : 0);
+    while (m.state.replays) { m.act(x, 'finir', {}); m.act(x, 'lancer', {}); }
     m.act(x, 'finir', {});
     expect(m.state.turn).toBe(y);
     expect(m.state.onlyActive).toBe(false);
@@ -146,6 +155,62 @@ describe('sylve rules', () => {
     expect(m.result?.winners).toEqual([y]);
     expect(m.active).toEqual([]);
     expect(rules.legalActions!(m.state, x)).toEqual([]);
+  });
+
+  it('égalité sur un même effet : seul le premier depuis le joueur actif, sens horaire, gagne', () => {
+    const m = rolling(3, 5);
+    bare(m);
+    const x = m.state.turn, y = after(m, x), z = after(m, y);
+    give(m, x, 'recrues', "Porteur d'aube");
+    for (const p of [y, z]) {
+      give(m, p, 'recrues', 'Herboriste');
+      give(m, p, 'gardiens', 'Vieille tortue', 'Lanterne des fées', 'Saule pleureur');
+      m.state.t.p[p]!.eclats = 9;
+    }
+    m.act(x, 'lancer', {});
+    expect(m.state.t.p[y]!.eclats).toBe(10);
+    expect(m.state.t.p[z]!.eclats).toBe(10);
+    expect(m.result?.winners).toEqual([y]);
+    // le joueur actif passe avant les autres. Pierre levée paie tous ses porteurs au même moment ; la carte est unique,
+    // ce test en pose deux pour obtenir l'égalité
+    const m2 = rolling(3, 7);
+    bare(m2);
+    const x2 = m2.state.turn, w2 = m2.state.t.seats.find((p) => after(m2, p) === x2)!; // w2 joue juste avant x2
+    for (const p of [w2, x2]) m2.state.t.p[p]!.eclats = 9;
+    give(m2, x2, 'gardiens', 'Pierre levée', 'Vieille tortue', 'Lanterne des fées');
+    give(m2, w2, 'gardiens', 'Pierre levée', 'Saule pleureur', 'Gel des cimes');
+    m2.act(x2, 'lancer', {});
+    expect([m2.state.t.p[x2]!.eclats, m2.state.t.p[w2]!.eclats]).toEqual([10, 10]);
+    expect(m2.result?.winners).toEqual([x2]);
+  });
+
+  it('Cueilleuse : une carte révélée qui reste sur la pioche est visible jusqu à ce qu elle en parte', () => {
+    const m = rolling(3, 4);
+    bare(m);
+    const x = m.state.turn;
+    give(m, x, 'recrues', 'Cueilleuse');
+    expect(m.view(x).view.deckTop).toBeNull();
+    m.state.t.deck[0] = id('Meunière');
+    m.act(x, 'lancer', {});
+    expect(m.state.t.deck[0]).toBe(id('Meunière'));
+    expect(m.view(after(m, x)).view.deckTop).toBe(id('Meunière'));
+    m.act(x, 'finir', {}); // clairière pleine : rien n'est pioché, la carte reste visible
+    expect(m.view(x).view.deckTop).toBe(id('Meunière'));
+    const y = m.state.turn;
+    m.state.t.p[y]!.eclats = 5;
+    m.act(y, 'recruter', { slot: 0 });
+    m.act(y, 'lancer', {});
+    while (m.state.pending) m.act(m.state.pending.who, 'choisir', { choice: rules.legalActions!(m.state, m.state.pending.who)[0]!.payload });
+    m.act(y, 'finir', {}); // la clairière pioche la carte révélée
+    expect(m.state.t.clairiere).toContain(id('Meunière'));
+    expect(m.view(x).view.deckTop).toBeNull();
+  });
+
+  it('le journal stocké est borné', () => {
+    const m = mk(2);
+    m.state.log = Array.from({ length: 500 }, (_, i) => `ligne ${i}`);
+    m.act(m.state.turn, 'lancer', {});
+    expect(m.state.log.length).toBeLessThanOrEqual(200);
   });
 
   it('la vue ne montre pas la main de Gardiens des autres', () => {

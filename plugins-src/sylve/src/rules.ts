@@ -11,12 +11,14 @@ export interface State {
   queue: Wake[]; effect: number; answers: unknown[]; pending: { who: PlayerId; need: Need } | null;
   /** Tours bonus du Chêne ancien encore dus au joueur du tour ; onlyActive : on est dans un tel tour. */
   replays: number; onlyActive: boolean;
+  /** deck[0] a été révélé par la Cueilleuse et y est resté : visible de tous jusqu'à ce qu'il quitte la pioche. */
+  revealed: boolean;
   winners: PlayerId[] | null; log: string[];
 }
 export interface View {
   seats: PlayerId[]; me: PlayerId; turn: PlayerId; rolled: boolean; recruited: boolean; awoke: boolean; dice: [number, number] | null;
   players: Record<string, { eclats: number; foyers: Owned[]; recrues: Owned[]; gardiens: Owned[]; mainCount: number }>;
-  main: string[]; clairiere: string[]; deckCount: number; discard: string[]; discardCount: number; gDeckCount: number;
+  main: string[]; clairiere: string[]; deckCount: number; deckTop: string | null; discard: string[]; discardCount: number; gDeckCount: number;
   queue: Wake[]; pending: { who: PlayerId; need: Need } | null; recruitCost: number; sacrificeCost: number;
   replays: number; onlyActive: boolean; winners: PlayerId[] | null; log: string[];
 }
@@ -29,12 +31,12 @@ const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 /** Les effets à choix n'utilisent jamais le hasard (seule la Cueilleuse le fait, sans choix). */
 const NO_RANDOM = new Proxy({}, { get: () => { throw new Error('hasard indisponible'); } }) as Random;
 
-/** Victoire (vérifiée après chaque effet et chaque action) : actif puis sens horaire. */
+/** Victoire (vérifiée après chaque effet et chaque action) : en cas d'égalité, le premier depuis l'actif, sens horaire. */
 function won(s: State): boolean {
-  const w = winners(s.t, order(s));
-  if (!w.length) return false;
-  s.winners = w; s.pending = null;
-  s.log.push(`${w.map(who).join(', ')} ${w.length > 1 ? 'remportent' : 'remporte'} la partie !`);
+  const w = winners(s.t, order(s))[0];
+  if (w === undefined) return false;
+  s.winners = [w]; s.pending = null;
+  s.log.push(`${who(w)} remporte la partie !`);
   return true;
 }
 
@@ -47,10 +49,12 @@ function advance(s: State, random: Random): void {
       s.queue.shift();
       continue;
     }
+    const kind = effectsOf(w.card)[s.effect]?.k, had = s.t.p[w.owner]!.recrues.length;
     const r = resolve(s.t, w, s.effect, s.answers, random); // même objet Wake : resolve y garde ses Éclats de départ
     if ('need' in r) { s.pending = { who: w.owner, need: r.need }; return; }
     s.log.push(...r.log);
-    if (effectsOf(w.card)[s.effect]!.k === 'rejoue') s.replays++;
+    if (kind === 'rejoue') s.replays++;
+    if (kind === 'cueillette') s.revealed = s.t.deck.length > 0 && s.t.p[w.owner]!.recrues.length === had; // pas prise : reste visible
     s.pending = null; s.answers = [];
     if (++s.effect >= effectsOf(w.card).length) { s.queue.shift(); s.effect = 0; }
     if (won(s)) return;
@@ -128,10 +132,14 @@ const guard = (s: State, ctx: ActionContext, name: string, a: Payload): void => 
   const why = check(s, ctx.player, name, a);
   if (why) ctx.invalid(why);
 };
-const sync = (s: State, ctx: ActionContext): void => ctx.setActive(s.winners ? [] : [s.pending?.who ?? s.turn]);
+const LOG = 200;
+const sync = (s: State, ctx: ActionContext): void => {
+  if (s.log.length > LOG) s.log.splice(0, s.log.length - LOG);
+  ctx.setActive(s.winners ? [] : [s.pending?.who ?? s.turn]);
+};
 
 function startTurn(s: State): void {
-  Object.assign(s, { rolled: false, recruited: false, awoke: false, queue: [], effect: 0, answers: [] });
+  Object.assign(s, { rolled: false, recruited: false, awoke: false, dice: null, queue: [], effect: 0, answers: [] });
   s.log.push(s.onlyActive ? `${who(s.turn)} rejoue un tour (Chêne ancien).` : `Tour de ${who(s.turn)}.`);
   s.log.push(...onTurnStart(s.t, s.turn));
   won(s);
@@ -152,7 +160,7 @@ export default defineGame({
     refill(t, ctx.random);
     const s: State = {
       t, turn: ctx.random.pick(seats), rolled: false, recruited: false, awoke: false, dice: null,
-      queue: [], effect: 0, answers: [], pending: null, replays: 0, onlyActive: false, winners: null, log: ['Le bosquet s’éveille.'],
+      queue: [], effect: 0, answers: [], pending: null, replays: 0, onlyActive: false, revealed: false, winners: null, log: ['Le bosquet s’éveille.'],
     };
     startTurn(s);
     ctx.setActive([s.turn]);
@@ -207,6 +215,7 @@ export default defineGame({
       schema: z.object({}),
       apply(s, a, ctx) {
         guard(s, ctx, 'finir', a);
+        if (s.t.clairiere.length < 5) s.revealed = false; // la clairière pioche d'abord la carte du dessus
         refill(s.t, ctx.random);
         s.onlyActive = s.replays > 0;
         if (s.onlyActive) s.replays--;
@@ -224,7 +233,7 @@ export default defineGame({
         const pl = t.p[p]!;
         return [p, { eclats: pl.eclats, foyers: pl.foyers, recrues: pl.recrues, gardiens: pl.gardiens, mainCount: pl.main.length }];
       })),
-      main: t.p[me]?.main ?? [], clairiere: t.clairiere, deckCount: t.deck.length, discard: t.discard, discardCount: t.discard.length,
+      main: t.p[me]?.main ?? [], clairiere: t.clairiere, deckCount: t.deck.length, deckTop: s.revealed ? t.deck[0] ?? null : null, discard: t.discard, discardCount: t.discard.length,
       gDeckCount: t.gDeck.length, queue: s.queue, pending: s.pending,
       recruitCost: t.p[me] ? recruitCost(t, me) : 3, sacrificeCost: t.p[me] ? sacrificeCost(t, me) : 3,
       replays: s.replays, onlyActive: s.onlyActive, winners: s.winners, log: s.log.slice(-80),
