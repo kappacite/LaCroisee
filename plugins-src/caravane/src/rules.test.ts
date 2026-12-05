@@ -161,7 +161,7 @@ describe('rules', () => {
     expect(m.tryAct(p, 'lanterne', { card: C('the', 7), pos: null }).ok).toBe(false);
     m.act(p, 'lanterne', { card: C('the', 7), pos: 'haut' });
     expect(m.tryAct(p, 'lanterne', { card: C('sel', 5), pos: 'milieu' }).ok).toBe(false);
-    expect(view(m, q).lanterns[p]).toEqual({ card: C('the', 7), pos: 'haut' });
+    expect(view(m, q).lanterns[p]).toEqual({ card: C('the', 7), pos: 'haut', played: false });
     expect(view(m, q).lanterns[q]).toBe('disponible');
     expect(view(m, p).canLantern).toBe(false);
     expect(view(m, q).canLantern).toBe(true);
@@ -178,13 +178,30 @@ describe('rules', () => {
     expect(view(s, '0').canLantern).toBe(false);
   });
 
+  it('lanterne : played passe à true une fois sa carte jouée (état stocké inchangé)', () => {
+    const m = start(1);
+    draftAll(m);
+    const { chef, seats } = r(m);
+    seats.forEach((x, i) => { r(m).hands[x] = [C('the', i + 1), C('sel', i + 1)]; });
+    const p = others(m, chef)[0]!;
+    const lc = r(m).hands[p]![0]!;
+    m.act(p, 'lanterne', { card: lc, pos: 'milieu' });
+    expect(view(m, chef).lanterns[p]).toEqual({ card: lc, pos: 'milieu', played: false });
+    for (let k = 0; k < seats.length; k++) {
+      const x = seats[(seats.indexOf(chef) + k) % seats.length]!;
+      m.act(x, 'jouer', { card: r(m).hands[x]![0]! });
+    }
+    expect(view(m, chef).lanterns[p]).toEqual({ card: lc, pos: 'milieu', played: true });
+    expect(r(m).lanterns[p]).toEqual({ card: lc, pos: 'milieu' });
+  });
+
   it('vent de sable : pos doit être null', () => {
     const m = start(15);
     draftAll(m);
     r(m).hands['1'] = [C('the', 3), C('sel', 5)];
     expect(m.tryAct('1', 'lanterne', { card: C('sel', 5), pos: 'milieu' }).ok).toBe(false);
     m.act('1', 'lanterne', { card: C('sel', 5), pos: null });
-    expect(view(m, '2').lanterns['1']).toEqual({ card: C('sel', 5), pos: null });
+    expect(view(m, '2').lanterns['1']).toEqual({ card: C('sel', 5), pos: null, played: false });
   });
 
   it('feu : un refus annule ; accepté, échange dans le sens choisi, tentative +1 ; interdit étape 50 et après une lanterne', () => {

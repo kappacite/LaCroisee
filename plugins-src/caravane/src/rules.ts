@@ -27,7 +27,7 @@ export interface View {
   contracts: Contract[]; souffrant: Seat | null; porteur: Seat | null;
   draft: { turn: Seat | null; offer: number | null; answers: Record<PlayerId, boolean | null> } | null;
   trick: Trick | null; lastTrick: Trick | null; wins: Record<string, number>; trickNo: number; totalTricks: number;
-  lanterns: Record<PlayerId, Lantern | 'disponible'>;
+  lanterns: Record<PlayerId, (Lantern & { played: boolean }) | 'disponible'>; // played : la carte montrée a quitté la main
   distress: { dir: Dir; accepted: PlayerId[]; chosen: PlayerId[]; done: boolean } | null;
   canLantern: boolean; canDistress: boolean;
   log: string[]; outcome: Outcome | null;
@@ -235,7 +235,10 @@ export function roundView(s: State, me: PlayerId): View {
     trick: r.trick, lastTrick: r.tricks.at(-1) ?? null,
     wins: Object.fromEntries(r.seats.map((x) => [x, r.tricks.filter((t) => t.winner === x).length])),
     trickNo: r.tricks.length + (r.trick ? 1 : 0), totalTricks: r.totalTricks,
-    lanterns: Object.fromEntries(humans(r).map((p) => [p, r.lanterns[p] ?? 'disponible'])),
+    lanterns: Object.fromEntries(humans(r).map((p) => {
+      const l = r.lanterns[p];
+      return [p, l ? { ...l, played: !holds(r.hands[p]!, l.card) } : 'disponible'];
+    })),
     distress: d && { dir: d.dir, accepted: d.accepted, chosen: d.done ? humans(r) : Object.keys(d.given), done: d.done },
     canLantern: mine.some((x) => x.name === 'lanterne'),
     canDistress: mine.some((x) => x.name === 'feu'),

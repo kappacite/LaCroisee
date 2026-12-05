@@ -289,4 +289,16 @@ describe('ui caravane', () => {
     expect(d.querySelectorAll('[aria-label="Sel 7"]')).toHaveLength(1);
     expect(d.textContent).toContain('Anouk');
   });
+
+  it('lanterne : une fois sa carte jouée, la lanterne est « utilisée », sans position', () => {
+    const { root, show } = setup();
+    show(plis({ lanterns: { a: 'disponible', b: { card: C('the', 8), pos: 'haut', played: false }, c: 'disponible' } }));
+    expect(root.querySelector('[data-siege="b"]')!.textContent).toContain('sa plus forte');
+    show(plis({ lanterns: { a: 'disponible', b: { card: C('the', 8), pos: 'haut', played: true }, c: 'disponible' } }));
+    const b = root.querySelector('[data-siege="b"]')!;
+    expect(b.querySelector('[aria-label="Lanterne utilisée"]')).not.toBeNull();
+    expect(b.textContent).not.toContain('sa plus forte');
+    expect(b.textContent).toContain('Lanterne utilisée · Thé 8');
+    expect(b.textContent).toContain('lanterne utilisée');
+  });
 });

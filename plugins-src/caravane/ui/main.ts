@@ -463,12 +463,13 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     for (const c of ks) row.append(mini(c, k));
     return row;
   }
-  function lanterneDe(l: Lantern): HTMLElement {
+  function lanterneDe(l: Lantern & { played: boolean }): HTMLElement {
     const d = el('div', 'cv-row cv-lanterne-levee');
-    const dit = l.pos === 'haut' ? 'sa plus forte' : l.pos === 'bas' ? 'sa plus faible' : l.pos === 'milieu' ? 'sa seule' : null;
-    d.append(el('div', 'cv-lanterne-t', dit ? `Lanterne levée : ${dit} en ${suitName(l.card.s)}` : 'Lanterne voilée'));
+    // Carte jouée depuis : on ne prétend plus rien sur la main (« sa plus forte » ne serait plus vrai).
+    const dit = l.played ? null : l.pos === 'haut' ? 'sa plus forte' : l.pos === 'bas' ? 'sa plus faible' : l.pos === 'milieu' ? 'sa seule' : null;
+    d.append(el('div', 'cv-lanterne-t', l.played ? `Lanterne utilisée · ${cardName(l.card)}` : dit ? `Lanterne levée : ${dit} en ${suitName(l.card.s)}` : 'Lanterne voilée'));
     const c = el('div', 'cv-rel');
-    const ico = lanterneSvg(l.pos);
+    const ico = lanterneSvg(l.played ? 'utilisee' : l.pos);
     ico.setAttribute('width', '22');
     ico.setAttribute('height', '34');
     ico.classList.add('cv-lanterne-ico');
@@ -487,7 +488,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const parts: string[] = [];
     if (s === 'fantome') parts.push('guidé par le chef', plural(v.fantome?.piles ?? 0, 'pile'));
     else {
-      parts.push(plural(v.handCounts[s] ?? 0, 'carte'), v.lanterns[s] === 'disponible' ? 'lanterne prête' : 'lanterne levée');
+      const ls = v.lanterns[s];
+      parts.push(plural(v.handCounts[s] ?? 0, 'carte'), !ls || ls === 'disponible' ? 'lanterne prête' : ls.played ? 'lanterne utilisée' : 'lanterne levée');
     }
     if (wins) parts.push(`${plural(wins, 'pli')} remporté${wins > 1 ? 's' : ''}`);
     if (v.trick?.leader === s && v.trick.plays.length) parts.push('a entamé');
