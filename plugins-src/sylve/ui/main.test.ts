@@ -206,4 +206,41 @@ describe('ui sylve', () => {
     const log = root.querySelector('[aria-live="polite"]')!;
     expect(log.textContent).toContain('Inès recrute Rôdeur.');
   });
+
+  it('libellés : « Ton tour », « Tu as gagné ! », « 1 Éclat sur 10 », « une recrue adverse »', () => {
+    const { root, show } = setup();
+    show(view());
+    expect(root.querySelector('.sy-bar')!.textContent).toContain('Ton tour');
+    const rec = own('chapardeuse', 'rodeur', 'herisson');
+    show(view({ rolled: true, dice: [3, 4], players: { a: pl({ eclats: 1, recrues: rec }), b: pl(), c: pl() } }));
+    click(button(root, 'Éveiller un Gardien')!);
+    click(root.querySelector('[data-gardien="grand-cerf"]')!);
+    for (const c of rec) click(root.querySelector(`[data-uid="${c.uid}"]`)!);
+    expect(root.querySelector('[role="dialog"]')!.textContent).toContain('et 1 Éclat sur 10');
+    const w = { owner: 'a', uid: 5, card: 'rodeur' };
+    show(view({ rolled: true, dice: [5, 4], queue: [w], players: { a: pl(), b: pl({ recrues: own('chapardeuse', 'rodeur') }), c: pl() }, pending: { who: 'a', need: { k: 'recrues', of: ['b'], n: 1 } } }));
+    expect(root.querySelector('[role="dialog"]')!.textContent).toContain('Choisis une recrue adverse.');
+    show(view({ winners: ['a'] }));
+    expect(root.querySelector('.sy-fin')!.textContent).toContain('Tu as gagné !');
+  });
+
+  it('écran plein ouvert : le plateau derrière est inerte', () => {
+    const { root, show } = setup();
+    show(view({ rolled: true, dice: [3, 4], players: { a: pl({ recrues: own('chapardeuse', 'rodeur', 'herisson') }), b: pl(), c: pl() } }));
+    expect(root.querySelector('[inert]')).toBeNull();
+    click(button(root, 'Éveiller un Gardien')!);
+    expect(root.querySelector('.sy-tour')!.hasAttribute('inert')).toBe(true);
+    expect(root.querySelector('[role="dialog"]')!.hasAttribute('inert')).toBe(false);
+  });
+
+  it('fin : modale, « Voir le plateau » la masque, « Résultats » la rouvre', () => {
+    const { root, show } = setup();
+    show(view({ winners: ['c'] }));
+    expect(root.querySelector('.sy-fin')!.getAttribute('aria-modal')).toBe('true');
+    click(button(root, 'Voir le plateau')!);
+    expect(root.querySelector('.sy-fin')).toBeNull();
+    expect(root.querySelector('[inert]')).toBeNull();
+    click(button(root, 'Résultats')!);
+    expect(root.querySelector('.sy-fin')).not.toBeNull();
+  });
 });
