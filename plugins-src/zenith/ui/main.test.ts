@@ -114,4 +114,71 @@ describe('ui zenith', () => {
     click(root.querySelector('[data-carte="grappin"]')!);
     expect(client.act).toHaveBeenCalledWith('jouer', { card: 'grappin' });
   });
+
+  const jouer = { step: 'jouer' as const, suns: 2, faces: ['soleil', 'soleil', 'nuage', 'nuage'] as View['faces'] };
+
+  it('Bourrasque : seuls les ballons avec 2 cartes sont cliquables ; Jouer sur X envoie jouer {card, target}', () => {
+    const { root, client, show } = setup();
+    show(view({ ...jouer, hand: ['bourrasque'], cards: { a: 1, b: 1, c: 3 } }));
+    click(root.querySelector('[data-carte="bourrasque"]')!);
+    expect(root.textContent).toContain('Jouer Bourrasque ?');
+    expect(root.querySelector<HTMLButtonElement>('[data-ballon="b"]')!.disabled).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('[data-ballon="b"]')!.textContent).toContain('Pas assez de cartes');
+    click(root.querySelector('[data-ballon="b"]')!);
+    expect(button(root, 'Jouer sur')).toBeUndefined();
+    click(root.querySelector('[data-ballon="c"]')!);
+    click(button(root, 'Jouer sur Inès')!);
+    expect(client.act).toHaveBeenCalledWith('jouer', { card: 'bourrasque', target: 'c' });
+  });
+
+  it('victime de Bourrasque : choisir une carte puis Garder envoie garder {cards:[k]}', () => {
+    const { root, client, show } = setup();
+    show(view({ hand: ['abordage', 'calme'], pending: { k: 'bourrasque', who: ['a'] } }));
+    expect((button(root, 'Garder') as HTMLButtonElement).disabled).toBe(true);
+    click(root.querySelector('[data-choix="1"]')!);
+    click(button(root, 'Garder')!);
+    expect(client.act).toHaveBeenCalledWith('garder', { cards: ['calme'] });
+  });
+
+  it('Tempête : garder exactement 2 cartes', () => {
+    const { root, client, show } = setup();
+    show(view({ hand: ['abordage', 'calme', 'vent'], pending: { k: 'tempete', who: ['a', 'b'] } }));
+    click(root.querySelector('[data-choix="0"]')!);
+    expect((button(root, 'Garder') as HTMLButtonElement).disabled).toBe(true);
+    click(root.querySelector('[data-choix="2"]')!);
+    click(button(root, 'Garder')!);
+    expect(client.act).toHaveBeenCalledWith('garder', { cards: ['abordage', 'vent'] });
+  });
+
+  it('Tourbillon : choisir gauche envoie jouer {card, dir:"gauche"}', () => {
+    const { root, client, show } = setup();
+    show(view({ ...jouer, hand: ['tourbillon'] }));
+    click(root.querySelector('[data-carte="tourbillon"]')!);
+    click(button(root, 'gauche')!);
+    expect(client.act).toHaveBeenCalledWith('jouer', { card: 'tourbillon', dir: 'gauche' });
+  });
+
+  it('bandeau d’attente avec le pseudo, victoire avec le pseudo du gagnant', () => {
+    const { root, show } = setup();
+    show(view({ turn: 'c', pending: { k: 'bourrasque', who: ['c'] } }));
+    expect(root.querySelector('.zn-attente')!.textContent).toBe('Inès choisit…');
+    show(view({ winner: 'b' }));
+    expect(root.querySelector('.zn-victoire')!.textContent).toBe('<img src=x> atteint le zénith !');
+    expect(root.querySelector('img')).toBeNull();
+  });
+
+  it('pioche à l’aveugle : adversaire puis dos de carte envoie aveugle {from, index}', () => {
+    const { root, client, show } = setup();
+    show(view({ cards: { a: 1, b: 0, c: 2 }, pending: { k: 'aveugle', who: ['a'] } }));
+    expect(root.querySelector<HTMLButtonElement>('[data-ballon="b"]')!.disabled).toBe(true);
+    click(root.querySelector('[data-ballon="c"]')!);
+    click(root.querySelector('[data-dos="1"]')!);
+    expect(client.act).toHaveBeenCalledWith('aveugle', { from: 'c', index: 1 });
+  });
+
+  it('carnet de bord en aria-live', () => {
+    const { root, show } = setup();
+    show(view({ log: ['x'] }));
+    expect(root.querySelector('.zn-lignes')!.getAttribute('aria-live')).toBe('polite');
+  });
 });

@@ -49,6 +49,16 @@ body { margin: 0; background: #8EC3EC; overflow: clip; }
 .zn-conseil { font-size: 15px; font-weight: 700; }
 .zn-row { display: flex; gap: 10px; }
 
+.zn-adv--non { opacity: .55; background: rgba(237,228,214,.7); border-style: solid; }
+.zn-adv--choisi { border: 3px solid #C2452D; background: rgba(255,248,238,.95); box-shadow: 0 0 0 6px rgba(194,69,45,.18); }
+.zn-panneau { align-items: flex-start; }
+.zn-victoire { align-items: center; text-align: center; background: #FFE6CC; }
+.zn-victoire .zn-plateau-titre { font-size: 38px; }
+.zn-attente .zn-plateau-titre { font-size: 26px; }
+.zn-choix { flex-wrap: wrap; }
+.zn-carte-btn--choisie { transform: translateY(-8px); outline: 3px solid #C2452D; outline-offset: 2px; }
+.zn-btn--clair { background: #EDE4D6; color: #23324A !important; }
+
 /* mon ballon et ma main */
 .zn-moi { position: absolute; left: 30px; top: 560px; width: 180px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .zn-main { position: absolute; left: 260px; top: 560px; display: flex; gap: 14px; }

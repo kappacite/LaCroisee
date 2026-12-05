@@ -36,7 +36,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
   window.addEventListener('resize', fit);
 
   let last: PV | null = null;
-  let armed: Kind | null = null; // carte à cible choisie : le prochain clic sur un ballon adverse la joue (Task 4 : panneaux dédiés)
+  let armed: Kind | null = null; // carte à cible/sens en cours de jeu (panneau « Jouer X ? »)
+  let chosen: string | null = null; // ballon visé (carte à cible) ou adversaire pioché à l'aveugle
+  let sel: number[] = []; // indices de ma main gardés (Bourrasque, Tempête)
   let error = '';
   let errTimer: ReturnType<typeof setTimeout> | undefined;
   const rerender = (): void => { if (last) render(last); };
@@ -57,16 +59,30 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     return w;
   };
 
-  function renderOpponent(v: View, p: string, i: number, n: number, canGive: boolean, canTarget: boolean): HTMLButtonElement {
+  /** Mêmes conditions que `check` côté règles ; renvoie la raison du refus, ou '' si le ballon est une cible valide. */
+  const whyNot = (v: View, card: Kind | null, p: string): string => {
+    const n = v.cards[p] ?? 0;
+    if (card === 'bourrasque') return n >= 2 ? '' : 'Pas assez de cartes';
+    return !card || card === 'grappin' ? (n >= 1 ? '' : 'Aucune carte') : '';
+  };
+
+  type Mode = 'donner' | 'jouer' | 'aveugle' | null;
+  function renderOpponent(v: View, p: string, i: number, n: number, mode: Mode): HTMLButtonElement {
     const x = n > 1 ? (2 * i) / (n - 1) - 1 : 0;
+    const canGive = mode === 'donner';
+    const raison = mode === 'jouer' || mode === 'aveugle' ? whyNot(v, mode === 'jouer' ? armed : null, p) : '';
+    const canTarget = (mode === 'jouer' || mode === 'aveugle') && !raison;
     const b = btn('', 'zn-adv', () => {
-      if (canTarget && armed) { const card = armed; armed = null; client.act('jouer', { card, target: p }); }
+      if (canTarget) { chosen = p; rerender(); }
       else if (canGive) client.act('donner', { to: p });
     });
     b.dataset.ballon = p;
+    b.dataset.focus = `ballon-${p}`;
     b.disabled = !(canGive || canTarget);
     b.style.marginTop = `${Math.round(40 * (1 - x * x))}px`;
     if (canGive || canTarget) b.classList.add('zn-adv--cible');
+    if (raison) b.classList.add('zn-adv--non');
+    if (chosen === p && canTarget) b.classList.add('zn-adv--choisi');
     if (v.turn === p) b.classList.add('zn-adv--actif');
     const calme = v.calme[p] ?? 0;
     b.append(
@@ -75,6 +91,8 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       el('span', 'zn-compte', `${plural(v.dice[p] ?? 0, 'sac')} · ${plural(v.cards[p] ?? 0, 'carte')}`),
     );
     if (canGive) b.append(el('span', 'zn-etiq zn-etiq--feu', 'Recevra ce sac'));
+    else if (raison) b.append(el('span', 'zn-etiq', raison));
+    else if (chosen === p && canTarget) b.append(el('span', 'zn-etiq zn-etiq--feu', 'Cible choisie'));
     else if (calme > 0) b.append(el('span', 'zn-etiq', `Calme plat ×${calme}`));
     else if ((v.dice[p] ?? 9) === 1) b.append(el('span', 'zn-etiq zn-etiq--ok', 'Presque au zénith'));
     return b;
@@ -115,17 +133,108 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
         : !mine ? `Au tour de ${client.nameOf(v.turn)}.`
           : v.step === 'lancer' ? `Lance tes ${plural(v.dice[v.me] ?? 0, 'dé')}.`
             : v.step === 'donner' ? 'Clique sur le ballon qui reçoit ce sac. Tu peux répartir tes Cordes entre plusieurs ballons.'
-              : armed ? `${CARDS[armed].name} : clique sur le ballon visé.`
-                : 'Joue une carte ou termine ton tour.';
+              : 'Joue une carte ou termine ton tour.';
     box.append(hint);
-    if (mine && !v.pending && v.step === 'jouer' && armed && DIR_CARTES.includes(armed)) {
-      const dirs = el('div', 'zn-row');
-      for (const dir of ['gauche', 'droite'] as const) {
-        dirs.append(btn(`Vers la ${dir}`, 'zn-btn zn-btn--petit', () => { const card = armed!; armed = null; client.act('jouer', { card, dir }); }));
-      }
-      box.append(dirs);
-    }
     return box;
+  }
+
+  const panneau = (titre: string): HTMLElement => { const d = el('div', 'zn-plateau zn-panneau'); d.append(el('span', 'zn-plateau-titre', titre)); return d; };
+  const cancel = (): HTMLButtonElement => btn('Annuler', 'zn-btn zn-btn--petit zn-btn--clair', () => { armed = null; chosen = null; rerender(); });
+
+  function carteJouer(v: View, card: Kind): HTMLElement {
+    const c = CARDS[card];
+    const d = panneau(`Jouer ${c.name} ?`);
+    d.setAttribute('role', 'group');
+    d.setAttribute('aria-label', `Jouer ${c.name} ?`);
+    d.append(el('span', 'zn-budget', `Coût ${plural(c.cost, 'Soleil')} · tu en as ${v.suns}`), el('span', 'zn-conseil', c.text));
+    const row = el('div', 'zn-row');
+    if (DIR_CARTES.includes(card)) {
+      d.append(el('span', 'zn-conseil', 'Choisis le sens.'));
+      for (const dir of ['gauche', 'droite'] as const) {
+        const b = btn(`Vers la ${dir}`, 'zn-btn zn-btn--petit', () => { armed = null; client.act('jouer', { card, dir }); });
+        b.dataset.focus = `dir-${dir}`;
+        row.append(b);
+      }
+    } else {
+      d.append(el('span', 'zn-conseil', card === 'bourrasque'
+        ? 'Choisis le ballon visé. Seuls les ballons qui tiennent au moins 2 cartes peuvent être choisis.' : 'Choisis le ballon visé.'));
+      const go = btn(chosen ? `Jouer sur ${client.nameOf(chosen)}` : 'Jouer', 'zn-btn zn-btn--petit', () => {
+        const target = chosen; armed = null; chosen = null; client.act('jouer', { card, target });
+      });
+      go.disabled = !chosen;
+      go.dataset.focus = 'jouer-cible';
+      row.append(go);
+    }
+    row.append(cancel());
+    d.append(row);
+    return d;
+  }
+
+  function choixVictime(v: View, k: 'bourrasque' | 'tempete'): HTMLElement {
+    const need = k === 'bourrasque' ? 1 : 2;
+    const d = panneau(k === 'bourrasque' ? 'Bourrasque ! Garde une seule carte' : 'Tempête ! Garde 2 cartes');
+    d.append(el('span', 'zn-conseil', 'Les autres cartes de ta main seront défaussées.'));
+    const row = el('div', 'zn-row zn-choix');
+    v.hand.forEach((c, i) => {
+      const on = sel.includes(i);
+      const b = btn('', `zn-carte-btn${on ? ' zn-carte-btn--choisie' : ''}`, () => {
+        sel = on ? sel.filter((x) => x !== i) : sel.length < need ? [...sel, i] : [...sel.slice(1), i];
+        rerender();
+      });
+      b.dataset.choix = String(i);
+      b.dataset.focus = `choix-${i}`;
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', `${CARDS[c].name}${on ? ' (gardée)' : ''}`);
+      b.append(carte(c, 84));
+      row.append(b);
+    });
+    const ok = btn(sel.length === need ? `Garder ${sel.map((i) => CARDS[v.hand[i]!].name).join(' et ')}` : `Garder ${plural(need, 'carte')}`, 'zn-btn zn-btn--petit', () => {
+      const cards = sel.map((i) => v.hand[i]!); sel = []; client.act('garder', { cards });
+    });
+    ok.disabled = sel.length !== need;
+    ok.dataset.focus = 'garder';
+    d.append(row, ok);
+    return d;
+  }
+
+  function aveugle(v: View): HTMLElement {
+    const d = panneau('Pioche à l’aveugle');
+    if (!chosen) { d.append(el('span', 'zn-conseil', 'Pioche et défausse sont vides : choisis un adversaire qui a des cartes.')); return d; }
+    const from = chosen;
+    d.append(el('span', 'zn-conseil', `Choisis une carte de ${client.nameOf(from)}.`));
+    const row = el('div', 'zn-row zn-choix');
+    for (let i = 0; i < (v.cards[from] ?? 0); i++) {
+      const b = btn('', 'zn-carte-btn', () => { chosen = null; client.act('aveugle', { from, index: i }); });
+      b.dataset.dos = String(i);
+      b.dataset.focus = `dos-${i}`;
+      b.setAttribute('aria-label', `Carte ${i + 1}, face cachée`);
+      b.append(carte(null, 70));
+      row.append(b);
+    }
+    d.append(row);
+    return d;
+  }
+
+  /** Panneau central : victoire, attente, choix en cours ou plateau normal. */
+  function centre(v: View, mine: boolean): HTMLElement {
+    if (v.winner) {
+      const b = panneau(`${client.nameOf(v.winner)} atteint le zénith !`);
+      b.classList.add('zn-victoire');
+      b.setAttribute('role', 'status');
+      return b;
+    }
+    if (v.pending) {
+      const { k, who } = v.pending;
+      if (!who.includes(v.me)) {
+        const b = panneau(`${who.map((p) => client.nameOf(p)).join(', ')} ${who.length > 1 ? 'choisissent' : 'choisit'}…`);
+        b.classList.add('zn-attente');
+        b.setAttribute('role', 'status');
+        return b;
+      }
+      return k === 'aveugle' ? aveugle(v) : choixVictime(v, k);
+    }
+    if (mine && armed && v.step === 'jouer') return carteJouer(v, armed);
+    return renderPlateau(v, mine);
   }
 
   function renderMain(v: View, canPlay: boolean): HTMLElement {
@@ -157,6 +266,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const mine = v.turn === v.me && !v.winner;
     const canPlay = mine && !v.pending && v.step === 'jouer';
     if (!canPlay) armed = null;
+    const blind = v.pending?.k === 'aveugle' && v.pending.who.includes(v.me);
+    if (!armed && !blind) chosen = null;
+    if (!v.pending) sel = [];
     const active = document.activeElement as HTMLElement | null;
     const fk = active && stage.contains(active) ? active.dataset?.focus : undefined;
 
@@ -169,10 +281,10 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     );
 
     const canGive = mine && !v.pending && v.step === 'donner' && v.toGive > 0;
-    const targeting = canPlay && armed !== null && CIBLE_CARTES.includes(armed);
+    const mode: Mode = canGive ? 'donner' : canPlay && armed !== null && CIBLE_CARTES.includes(armed) ? 'jouer' : blind ? 'aveugle' : null;
     const others = v.seats.filter((p) => p !== v.me);
     const arc = el('div', 'zn-arc');
-    others.forEach((p, i) => arc.append(renderOpponent(v, p, i, others.length, canGive, targeting)));
+    others.forEach((p, i) => arc.append(renderOpponent(v, p, i, others.length, mode)));
 
     const moi = el('div', 'zn-moi');
     moi.append(
@@ -203,7 +315,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     if (note) bas.append(el('span', 'zn-note', note));
     journal.append(el('b', 'zn-journal-titre', 'Carnet de bord'), lignes, bas);
 
-    page.append(bar, arc, renderPlateau(v, mine), moi, renderMain(v, canPlay), journal);
+    page.append(bar, arc, centre(v, mine), moi, renderMain(v, canPlay), journal);
     if (error) {
       const a = el('div', 'wg-toast zn-toast', error);
       a.setAttribute('role', 'alert');
