@@ -242,6 +242,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       const c = CARDS[k];
       const cher = c.cost > v.suns || (k === 'larguer' && v.corde2) || (k === 'bourrasque' && v.seats.every((p) => p === v.me || (v.cards[p] ?? 0) < 2));
       const b = btn('', `zn-carte-btn${cher ? ' zn-carte-btn--cher' : ''}`, () => {
+        if (!canPlay || cher) return;
         const grappinSansCible = k === 'grappin' && v.seats.every((p) => p === v.me || (v.cards[p] ?? 0) === 0);
         if (!grappinSansCible && (CIBLE_CARTES.includes(k) || DIR_CARTES.includes(k))) { armed = k; chosen = null; rerender(); }
         else client.act('jouer', { card: k });
@@ -311,8 +312,9 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     if (note) bas.append(el('span', 'zn-note', note));
     journal.append(el('b', 'zn-journal-titre', 'Carnet de bord'), lignes, bas);
 
-    // Pendant un choix (garder / pioche à l'aveugle), le panneau central s'étend : pas de rangée de main dessous.
-    const choix = !!v.pending && v.pending.who.includes(v.me);
+    // Pendant un choix (garder / aveugle) ou une carte armée, le panneau central s'étend : pas de rangée de main dessous.
+    const choix = (!!v.pending && v.pending.who.includes(v.me)) || armed !== null;
+    if (choix) page.classList.add('zn-ecran--libre');
     page.append(bar, arc, centre(v, mine), moi);
     if (!choix) page.append(renderMain(v, canPlay));
     page.append(journal);

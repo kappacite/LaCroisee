@@ -122,6 +122,7 @@ describe('ui zenith', () => {
     show(view({ ...jouer, hand: ['bourrasque'], cards: { a: 1, b: 1, c: 3 } }));
     click(root.querySelector('[data-carte="bourrasque"]')!);
     expect(root.textContent).toContain('Jouer Bourrasque ?');
+    expect(root.querySelector('.zn-main')).toBeNull(); // main masquée tant que le panneau est ouvert
     expect(root.querySelector<HTMLButtonElement>('[data-ballon="b"]')!.disabled).toBe(true);
     expect(root.querySelector<HTMLButtonElement>('[data-ballon="b"]')!.textContent).toContain('Pas assez de cartes');
     click(root.querySelector('[data-ballon="b"]')!);
@@ -137,6 +138,7 @@ describe('ui zenith', () => {
     click(root.querySelector('[data-carte="troc"]')!);
     click(root.querySelector('[data-ballon="b"]')!);
     expect(button(root, 'Jouer sur <img')).toBeDefined();
+    click(button(root, 'Annuler')!); // la main est masquée tant qu'une carte est armée
     click(root.querySelector('[data-carte="bourrasque"]')!);
     expect((button(root, 'Jouer')!.textContent)).not.toContain('Jouer sur');
     expect((root.querySelector('[data-focus="jouer-cible"]') as HTMLButtonElement).disabled).toBe(true);
