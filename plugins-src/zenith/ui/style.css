@@ -52,8 +52,8 @@ body { margin: 0; background: #8EC3EC; overflow: clip; }
 .zn-adv--non { opacity: .55; background: rgba(237,228,214,.7); border-style: solid; }
 .zn-adv--choisi { border: 3px solid #C2452D; background: rgba(255,248,238,.95); box-shadow: 0 0 0 6px rgba(194,69,45,.18); }
 .zn-panneau { align-items: flex-start; }
-.zn-victoire { align-items: center; text-align: center; background: #FFE6CC; }
-.zn-victoire .zn-plateau-titre { font-size: 38px; }
+.zn-victoire { position: absolute; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; background: rgba(255,230,204,.88); text-align: center; }
+.zn-victoire .zn-plateau-titre { font-size: 56px; }
 .zn-attente .zn-plateau-titre { font-size: 26px; }
 .zn-choix { flex-wrap: wrap; }
 .zn-carte-btn--choisie { transform: translateY(-8px); outline: 3px solid #C2452D; outline-offset: 2px; }

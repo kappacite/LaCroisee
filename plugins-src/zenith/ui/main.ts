@@ -166,6 +166,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       row.append(go);
     }
     row.append(cancel());
+    if (chosen && (card === 'bourrasque' || card === 'tempete')) d.append(el('span', 'zn-conseil', `Cible : ${client.nameOf(chosen)} · elle choisira la carte qu’elle garde.`));
     d.append(row);
     return d;
   }
@@ -217,12 +218,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
 
   /** Panneau central : victoire, attente, choix en cours ou plateau normal. */
   function centre(v: View, mine: boolean): HTMLElement {
-    if (v.winner) {
-      const b = panneau(`${client.nameOf(v.winner)} atteint le zénith !`);
-      b.classList.add('zn-victoire');
-      b.setAttribute('role', 'status');
-      return b;
-    }
+    if (v.winner) return renderPlateau(v, mine);
     if (v.pending) {
       const { k, who } = v.pending;
       if (!who.includes(v.me)) {
@@ -247,7 +243,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       const cher = c.cost > v.suns || (k === 'larguer' && v.corde2);
       const b = btn('', `zn-carte-btn${cher ? ' zn-carte-btn--cher' : ''}`, () => {
         const grappinSansCible = k === 'grappin' && v.seats.every((p) => p === v.me || (v.cards[p] ?? 0) === 0);
-        if (!grappinSansCible && (CIBLE_CARTES.includes(k) || DIR_CARTES.includes(k))) { armed = k; rerender(); }
+        if (!grappinSansCible && (CIBLE_CARTES.includes(k) || DIR_CARTES.includes(k))) { armed = k; chosen = null; rerender(); }
         else client.act('jouer', { card: k });
       });
       b.dataset.carte = k;
@@ -267,7 +263,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const canPlay = mine && !v.pending && v.step === 'jouer';
     if (!canPlay) armed = null;
     const blind = v.pending?.k === 'aveugle' && v.pending.who.includes(v.me);
-    if (!armed && !blind) chosen = null;
+    if ((!armed && !blind) || (armed && chosen && whyNot(v, armed, chosen))) chosen = null;
     if (!v.pending) sel = [];
     const active = document.activeElement as HTMLElement | null;
     const fk = active && stage.contains(active) ? active.dataset?.focus : undefined;
@@ -316,6 +312,12 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     journal.append(el('b', 'zn-journal-titre', 'Carnet de bord'), lignes, bas);
 
     page.append(bar, arc, centre(v, mine), moi, renderMain(v, canPlay), journal);
+    if (v.winner) {
+      const b = el('div', 'zn-victoire');
+      b.setAttribute('role', 'status');
+      b.append(el('span', 'zn-plateau-titre', `${client.nameOf(v.winner)} atteint le zénith !`));
+      page.append(b);
+    }
     if (error) {
       const a = el('div', 'wg-toast zn-toast', error);
       a.setAttribute('role', 'alert');

@@ -131,6 +131,18 @@ describe('ui zenith', () => {
     expect(client.act).toHaveBeenCalledWith('jouer', { card: 'bourrasque', target: 'c' });
   });
 
+  it('changer de carte armée oublie la cible précédente', () => {
+    const { root, client, show } = setup();
+    show(view({ ...jouer, hand: ['troc', 'bourrasque'], cards: { a: 1, b: 0, c: 3 } }));
+    click(root.querySelector('[data-carte="troc"]')!);
+    click(root.querySelector('[data-ballon="b"]')!);
+    expect(button(root, 'Jouer sur <img')).toBeDefined();
+    click(root.querySelector('[data-carte="bourrasque"]')!);
+    expect((button(root, 'Jouer')!.textContent)).not.toContain('Jouer sur');
+    expect((root.querySelector('[data-focus="jouer-cible"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(client.act).not.toHaveBeenCalled();
+  });
+
   it('victime de Bourrasque : choisir une carte puis Garder envoie garder {cards:[k]}', () => {
     const { root, client, show } = setup();
     show(view({ hand: ['abordage', 'calme'], pending: { k: 'bourrasque', who: ['a'] } }));
