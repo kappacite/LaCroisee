@@ -25,7 +25,8 @@ function sink(): { w: Writable; text: () => string } {
   };
 }
 
-describe('simulate / replay', () => {
+// Construit le plugin d'exemple avec esbuild : plus de 5 s quand toute la suite tourne en parallèle.
+describe('simulate / replay', { timeout: 30_000 }, () => {
   it('simulates 20 games then replays them', async () => {
     const s = sink();
     await runSimulate({ pluginDir: fixture, games: 20, players: 2, out: s.w });
