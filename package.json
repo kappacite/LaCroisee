@@ -9,9 +9,9 @@
   "scripts": {
     "build": "tsc -b && node packages/server/scripts/build-runner.mjs packages/server/dist/sandbox-runner.mjs && corepack pnpm --filter @webgames/web build",
     "test": "vitest run",
-    "typecheck": "tsc -b && tsc -p packages/engine/tsconfig.test.json && tsc -p packages/sdk/tsconfig.test.json && tsc -p packages/server/tsconfig.test.json && tsc -p packages/web && tsc -p plugins-src/ricochet && tsc -p plugins-src/murmures && tsc -p plugins-src/cordee && tsc -p plugins-src/caravane && tsc -p plugins-src/zenith",
+    "typecheck": "tsc -b && tsc -p packages/engine/tsconfig.test.json && tsc -p packages/sdk/tsconfig.test.json && tsc -p packages/server/tsconfig.test.json && tsc -p packages/web && tsc -p plugins-src/ricochet && tsc -p plugins-src/murmures && tsc -p plugins-src/cordee && tsc -p plugins-src/caravane && tsc -p plugins-src/zenith && tsc -p plugins-src/masques",
     "lint": "eslint .",
-    "pack:games": "node packages/sdk/dist/cli/index.js pack plugins-src/ricochet --out dist/games && node packages/sdk/dist/cli/index.js pack plugins-src/murmures --out dist/games && node packages/sdk/dist/cli/index.js pack plugins-src/cordee --out dist/games && node packages/sdk/dist/cli/index.js pack plugins-src/caravane --out dist/games && node packages/sdk/dist/cli/index.js pack plugins-src/zenith --out dist/games"
+    "pack:games": "node packages/sdk/dist/cli/index.js pack plugins-src/ricochet --out dist/games && node packages/sdk/dist/cli/index.js pack plugins-src/murmures --out dist/games && node packages/sdk/dist/cli/index.js pack plugins-src/cordee --out dist/games && node packages/sdk/dist/cli/index.js pack plugins-src/caravane --out dist/games && node packages/sdk/dist/cli/index.js pack plugins-src/zenith --out dist/games && node packages/sdk/dist/cli/index.js pack plugins-src/masques --out dist/games"
   },
   "devDependencies": {
     "eslint": "^10.16.0",

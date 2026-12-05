@@ -1,0 +1,12 @@
+{
+  "id": "masques",
+  "name": "Masques",
+  "version": "1.0.0",
+  "engineApi": "^1.0.0",
+  "players": { "min": 2, "max": 5 },
+  "durationMinutes": 30,
+  "description": "Bal masqué au palais : placez vos invités dans le cortège, laissez-les masqués pour gagner la Faveur, ou démasquez-les pour frapper.",
+  "tags": ["bluff", "cartes", "placement"],
+  "entry": { "rules": "server/rules.js", "ui": "client/index.html" },
+  "thumbnail": "thumbnail.svg"
+}
