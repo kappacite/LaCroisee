@@ -32,7 +32,7 @@ body { margin: 0; background: #8EC3EC; overflow: clip; }
 .zn-etiq--ok { font-weight: 800; color: #2E8A6B; }
 
 /* plateau central */
-.zn-plateau { position: absolute; left: 230px; top: 318px; width: 600px; box-sizing: border-box; padding: 18px 22px; border-radius: 22px; background: rgba(255,248,238,.92); box-shadow: 0 16px 40px rgba(35,50,74,.18); display: flex; flex-direction: column; gap: 14px; }
+.zn-plateau { position: absolute; z-index: 10; left: 230px; top: 300px; width: 600px; max-height: 250px; overflow: auto; box-sizing: border-box; padding: 18px 22px; border-radius: 22px; background: rgba(255,248,238,.92); box-shadow: 0 16px 40px rgba(35,50,74,.18); display: flex; flex-direction: column; gap: 14px; }
 .zn-plateau-tete { display: flex; align-items: baseline; justify-content: space-between; }
 .zn-plateau-titre { font-family: var(--titre); font-size: 30px; }
 .zn-budget { font-size: 15px; font-weight: 800; color: #9A5E0C; }
@@ -55,7 +55,7 @@ body { margin: 0; background: #8EC3EC; overflow: clip; }
 .zn-victoire { position: absolute; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; background: rgba(255,230,204,.88); text-align: center; }
 .zn-victoire .zn-plateau-titre { font-size: 56px; }
 .zn-attente .zn-plateau-titre { font-size: 26px; }
-.zn-choix { flex-wrap: wrap; }
+.zn-choix { flex-wrap: wrap; overflow: auto; }
 .zn-carte-btn--choisie { transform: translateY(-8px); outline: 3px solid #C2452D; outline-offset: 2px; }
 .zn-btn--clair { background: #EDE4D6; color: #23324A !important; }
 

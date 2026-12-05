@@ -145,13 +145,11 @@ describe('zenith rules', () => {
     expect(m.state.dir).toBe(-1);
     expect(m.state.turn).toBe(t);
     expect(m.state.step).toBe('lancer');
-    expect(m.state.replay).toBe(true);
     expect(m.active).toEqual([t]);
     m.act(t!, 'lancer', {});
     for (let n = m.state.toGive; n > 0; n--) m.act(t!, 'donner', { to: b });
     m.act(t!, 'terminer', {});
     expect(m.state.turn).toBe(c); // sens inversé : le précédent
-    expect(m.state.replay).toBe(false);
   });
 
   it('Calme plat ×2 : deux tours sautés', () => {
@@ -174,6 +172,20 @@ describe('zenith rules', () => {
     expect(m2.state.turn).toBe(c2); // b a sauté son second tour
     expect(m2.state.calme[b2!]).toBe(0);
     expect(m2.state.log.filter((l) => l === `@{${b2}} saute son tour.`)).toHaveLength(2);
+  });
+
+  it('Calme plat reste posé jusqu’au tour sauté, puis est défaussé', () => {
+    const m = mk();
+    const [t, b, c] = force(m, ['calme'], S(1));
+    const before = m.state.pile.discard.length;
+    m.act(t!, 'jouer', { card: 'calme', target: c });
+    expect(m.state.pile.discard.length).toBe(before); // posé devant c
+    expect(m.state.turn).toBe(b);
+    m.state.step = 'jouer';
+    m.act(b!, 'terminer', {});
+    expect(m.state.turn).toBe(t); // c a sauté son tour
+    expect(m.state.pile.discard.length).toBe(before + 1);
+    expect(m.state.pile.discard.at(-1)).toBe('calme');
   });
 
   it('Alizé et Tourbillon : mains / dés passent au voisin du sens choisi', () => {

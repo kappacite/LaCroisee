@@ -132,7 +132,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       : v.pending ? 'Un choix est en cours chez les joueurs concernés.'
         : !mine ? `Au tour de ${client.nameOf(v.turn)}.`
           : v.step === 'lancer' ? `Lance tes ${plural(v.dice[v.me] ?? 0, 'dé')}.`
-            : v.step === 'donner' ? 'Clique sur le ballon qui reçoit ce sac. Tu peux répartir tes Cordes entre plusieurs ballons.'
+            : v.step === 'donner' ? 'Clique sur le ballon qui reçoit ce sac.'
               : 'Joue une carte ou termine ton tour.';
     box.append(hint);
     return box;
@@ -166,7 +166,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       row.append(go);
     }
     row.append(cancel());
-    if (chosen && (card === 'bourrasque' || card === 'tempete')) d.append(el('span', 'zn-conseil', `Cible : ${client.nameOf(chosen)} · elle choisira la carte qu’elle garde.`));
+    if (chosen && card === 'bourrasque') d.append(el('span', 'zn-conseil', `Cible : ${client.nameOf(chosen)} · choisira la carte gardée.`));
     d.append(row);
     return d;
   }
@@ -240,7 +240,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const pas = n <= 5 ? 142 : Math.floor((770 - 128) / (n - 1));
     for (const k of v.hand) {
       const c = CARDS[k];
-      const cher = c.cost > v.suns || (k === 'larguer' && v.corde2);
+      const cher = c.cost > v.suns || (k === 'larguer' && v.corde2) || (k === 'bourrasque' && v.seats.every((p) => p === v.me || (v.cards[p] ?? 0) < 2));
       const b = btn('', `zn-carte-btn${cher ? ' zn-carte-btn--cher' : ''}`, () => {
         const grappinSansCible = k === 'grappin' && v.seats.every((p) => p === v.me || (v.cards[p] ?? 0) === 0);
         if (!grappinSansCible && (CIBLE_CARTES.includes(k) || DIR_CARTES.includes(k))) { armed = k; chosen = null; rerender(); }
@@ -311,7 +311,11 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     if (note) bas.append(el('span', 'zn-note', note));
     journal.append(el('b', 'zn-journal-titre', 'Carnet de bord'), lignes, bas);
 
-    page.append(bar, arc, centre(v, mine), moi, renderMain(v, canPlay), journal);
+    // Pendant un choix (garder / pioche à l'aveugle), le panneau central s'étend : pas de rangée de main dessous.
+    const choix = !!v.pending && v.pending.who.includes(v.me);
+    page.append(bar, arc, centre(v, mine), moi);
+    if (!choix) page.append(renderMain(v, canPlay));
+    page.append(journal);
     if (v.winner) {
       const b = el('div', 'zn-victoire');
       b.setAttribute('role', 'status');

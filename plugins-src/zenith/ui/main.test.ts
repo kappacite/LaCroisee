@@ -152,6 +152,13 @@ describe('ui zenith', () => {
     expect(client.act).toHaveBeenCalledWith('garder', { cards: ['calme'] });
   });
 
+  it('victime de Bourrasque : la rangée de main est absente, Garder est accessible', () => {
+    const { root, show } = setup();
+    show(view({ hand: ['abordage', 'calme'], pending: { k: 'bourrasque', who: ['a'] } }));
+    expect(root.querySelector('.zn-main')).toBeNull();
+    expect(button(root, 'Garder')).toBeTruthy();
+  });
+
   it('Tempête : garder exactement 2 cartes', () => {
     const { root, client, show } = setup();
     show(view({ hand: ['abordage', 'calme', 'vent'], pending: { k: 'tempete', who: ['a', 'b'] } }));

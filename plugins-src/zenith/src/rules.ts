@@ -9,7 +9,7 @@ export type Pending =
 export interface State {
   seats: PlayerId[]; dice: Record<string, number>; hands: Record<string, Kind[]>; calme: Record<string, number>;
   pile: Pile; dir: 1 | -1; turn: PlayerId; step: Step; faces: Face[]; toGive: number; // Cordes restant à donner
-  pending: Pending | null; replay: boolean; winner: PlayerId | null; log: string[]; startRolls: string[];
+  pending: Pending | null; winner: PlayerId | null; log: string[]; startRolls: string[];
 }
 export interface View {
   seats: PlayerId[]; me: PlayerId; hand: Kind[];
@@ -133,13 +133,13 @@ function win(s: State): boolean {
 }
 
 function endTurn(s: State): void {
-  s.replay = false;
   s.faces = [];
   s.toGive = 0;
   s.step = 'lancer';
   s.turn = after(s, s.turn);
   while ((s.calme[s.turn] ?? 0) > 0) {
     s.calme[s.turn]!--;
+    s.pile.discard.push('calme'); // Calme plat se défausse quand le tour est sauté
     s.log.push(`${name(s.turn)} saute son tour.`);
     s.turn = after(s, s.turn);
   }
@@ -160,18 +160,24 @@ function draw(s: State, p: PlayerId, n: number, then: 'donner' | 'fin', random: 
   if (then === 'fin') endTurn(s);
 }
 
+/** La carte jouée quitte la main, l'effet s'applique, puis elle est défaussée (sauf Calme plat, posé devant sa cible). */
 function play(s: State, p: PlayerId, a: Payload, random: Random): void {
+  const card = a.card!;
+  s.hands[p]!.splice(s.hands[p]!.indexOf(card), 1);
+  effect(s, p, a, random);
+  if (card !== 'calme') s.pile.discard.push(card);
+}
+
+function effect(s: State, p: PlayerId, a: Payload, random: Random): void {
   const card = a.card!;
   const t = a.target!;
   const hand = s.hands[p]!;
-  hand.splice(hand.indexOf(card), 1);
-  s.pile.discard.push(card);
   s.log.push(`${name(p)} joue ${CARDS[card].name}${a.target ? ` sur ${name(t)}` : ''}${a.dir ? ` (vers la ${a.dir})` : ''}.`);
   switch (card) {
     case 'calme': s.calme[t] = (s.calme[t] ?? 0) + 1; break;
     case 'vent':
       s.dir = s.dir === 1 ? -1 : 1;
-      s.replay = true; s.step = 'lancer'; s.faces = []; s.toGive = 0;
+      s.step = 'lancer'; s.faces = []; s.toGive = 0;
       s.log.push(`Le sens s’inverse : ${name(p)} rejoue.`);
       return;
     case 'courrier': draw(s, p, 3, 'fin', random); return;
@@ -243,7 +249,7 @@ export default defineGame({
       seats, dice: Object.fromEntries(seats.map((p) => [p, 4])),
       hands: Object.fromEntries(seats.map((p) => [p, pile.draw.splice(0, 3)])),
       calme: Object.fromEntries(seats.map((p) => [p, 0])),
-      pile, dir: 1, turn, step: 'lancer', faces: [], toGive: 0, pending: null, replay: false, winner: null,
+      pile, dir: 1, turn, step: 'lancer', faces: [], toGive: 0, pending: null, winner: null,
       log: [...startRolls, `${name(turn)} commence.`], startRolls,
     };
   },
