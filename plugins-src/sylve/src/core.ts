@@ -6,7 +6,8 @@ export interface Owned { uid: number; card: string }
 export interface Player { eclats: number; foyers: Owned[]; recrues: Owned[]; gardiens: Owned[]; main: string[] }
 /** deck[0] = dessus de la pioche. */
 export interface Table { seats: PlayerId[]; p: Record<string, Player>; deck: string[]; discard: string[]; gDeck: string[]; clairiere: string[]; nextUid: number }
-export interface Wake { owner: PlayerId; uid: number; card: string }
+/** eclats : Éclats du propriétaire quand la carte a commencé à se résoudre (posé par resolve à l'effet 0). */
+export interface Wake { owner: PlayerId; uid: number; card: string; eclats?: number }
 /**
  * Choix attendu du propriétaire de la carte. Réponses : joueur → PlayerId | 'stock' ; recrues → uid[] (1 à n) ;
  * oui → boolean ; clairiere → index ; propre → uid d'une de ses recrues ; gardien → uid d'un Gardien éveillé.
@@ -32,8 +33,8 @@ const matches = (id: string, what: What) => {
   return what === 'recrue' || (what === 'humain' ? r.type !== 'bete' : r.type === what || r.aff === what);
 };
 const count = (pl: Player, what: What) => pl.recrues.filter((c) => matches(c.card, what)).length;
-const test = (pl: Player, c: Cond) =>
-  c.k === 'possede' ? count(pl, c.what) >= c.n : c.k === 'eclatsMax' ? pl.eclats <= c.n : count(pl, c.what) === 0;
+const test = (pl: Player, c: Cond, eclats: number) =>
+  c.k === 'possede' ? count(pl, c.what) >= c.n : c.k === 'eclatsMax' ? eclats <= c.n : count(pl, c.what) === 0;
 /** Prend n Éclats (pas plus que la victime n'en a ; stock illimité). */
 const take = (t: Table, from: PlayerId | 'stock', to: PlayerId, n: number) => {
   const k = from === 'stock' ? n : Math.min(n, t.p[from]!.eclats);
@@ -41,7 +42,11 @@ const take = (t: Table, from: PlayerId | 'stock', to: PlayerId, n: number) => {
   t.p[to]!.eclats += k;
   return k;
 };
-const remove = (list: Owned[], uid: number): Owned => list.splice(list.findIndex((c) => c.uid === uid), 1)[0]!;
+const remove = (list: Owned[], uid: number): Owned => {
+  const j = list.findIndex((c) => c.uid === uid);
+  if (j < 0) throw new Error(`Carte ${uid} introuvable.`);
+  return list.splice(j, 1)[0]!;
+};
 const reform = (t: Table, random: Random) => {
   if (t.deck.length === 0 && t.discard.length > 0) { t.deck = random.shuffle(t.discard); t.discard = []; }
 };
@@ -71,8 +76,11 @@ class Pending { constructor(readonly need: Need) {} }
  * Si un choix manque, retourne { need } sans rien changer ; un choix invalide lève une Error (message français).
  */
 export function resolve(t: Table, w: Wake, i: number, choices: unknown[], random: Random): { need: Need } | { log: string[] } {
-  const e = effectsOf(w.card)[i]!;
+  const e = effectsOf(w.card)[i];
+  if (!e) throw new Error(`${cardName(w.card)} n’a pas d’effet ${i}.`);
   const me = w.owner, pl = t.p[me]!;
+  if (i === 0) w.eclats = pl.eclats; // les conditions des effets suivants voient les Éclats d'avant la carte
+  const start = w.eclats ?? pl.eclats;
   const head = `${who(me)} — ${cardName(w.card)} :`;
   const log: string[] = [];
   const say = (s: string) => log.push(`${head} ${s}`);
@@ -111,7 +119,7 @@ export function resolve(t: Table, w: Wake, i: number, choices: unknown[], random
   try {
     switch (e.k) {
       case 'gain': {
-        if (e.si && !test(pl, e.si)) { say('condition non remplie.'); break; }
+        if (e.si && !test(pl, e.si, start)) { say('condition non remplie.'); break; }
         let n = e.n;
         if (i === 0 && FOY[w.card]) {
           n += hasAura(t, me, 'abeilles') ? 1 : 0;
@@ -134,7 +142,7 @@ export function resolve(t: Table, w: Wake, i: number, choices: unknown[], random
         break;
       }
       case 'vol': {
-        if (e.si && !test(pl, e.si)) { say('condition non remplie.'); break; }
+        if (e.si && !test(pl, e.si, start)) { say('condition non remplie.'); break; }
         steal(pick({ k: 'joueur', options: sources() }, sources())!, e.n + loup);
         break;
       }

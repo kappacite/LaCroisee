@@ -293,3 +293,21 @@ describe('actions et auras', () => {
     expect(log).not.toContain('Loup alpha');
   });
 });
+
+describe('fix round 1', () => {
+  const source = (eclats: number, abeilles = false) => {
+    const t = tbl({ a: pl({ eclats, foyers: o('Foyer de la Source'), gardiens: abeilles ? o('Mère des abeilles') : [] }), b: pl() });
+    const w = wake(t, 'a', 'Foyer de la Source');
+    run(t, w, 0);
+    run(t, w, 1);
+    return t.p.a!.eclats - eclats;
+  };
+  it('Foyer de la Source : condition évaluée avant son propre gain', () => {
+    expect([source(3), source(4), source(3, true)]).toEqual([2, 1, 3]);
+  });
+  it('index d effet hors limites et uid inconnu : erreurs claires', () => {
+    const t = tbl({ a: pl({ recrues: o('Lapin des fougères') }), b: pl() });
+    expect(() => run(t, wake(t, 'a', 'Lapin des fougères'), 1)).toThrow('effet');
+    expect(() => lose(t, 'a', 424242)).toThrow('introuvable');
+  });
+});
