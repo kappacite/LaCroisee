@@ -1,0 +1,22 @@
+{
+  "id": "sylve",
+  "name": "Sylve",
+  "version": "1.0.0",
+  "engineApi": "^1.0.0",
+  "players": {
+    "min": 2,
+    "max": 5
+  },
+  "durationMinutes": 40,
+  "description": "Bosquet enchanté : recrutez apprentis et bêtes, faites-les s’éveiller aux dés, puis éveillez trois Gardiens.",
+  "tags": [
+    "des",
+    "cartes",
+    "moteur"
+  ],
+  "entry": {
+    "rules": "server/rules.js",
+    "ui": "client/index.html"
+  },
+  "thumbnail": "thumbnail.svg"
+}
