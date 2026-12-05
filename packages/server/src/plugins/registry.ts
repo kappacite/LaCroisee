@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import semver from 'semver';
 import type { Manifest } from '@webgames/sdk/manifest';
@@ -6,14 +7,18 @@ import type { PluginRecord, PluginStatus, RoomStore } from '../store/types.js';
 import { installPlugin } from './installer.js';
 
 export interface PluginRegistry {
-  install(zip: Buffer): Promise<PluginRecord>;
+  /** revive : réinstalle une version supprimée (envoi par l'admin). */
+  install(zip: Buffer, revive?: boolean): Promise<PluginRecord>;
+  /** Versions non supprimées. */
   list(): PluginRecord[];
   catalog(): Manifest[];
   latest(id: string): PluginRecord | undefined;
   get(id: string, version: string): PluginRecord | undefined;
   pluginDir(id: string, version: string): string;
   sandbox(id: string, version: string): RulesSandbox;
-  setStatus(id: string, version: string, status: PluginStatus): void;
+  setStatus(id: string, version: string, status: Exclude<PluginStatus, 'removed'>): void;
+  /** Supprime une version : ferme ses parties non terminées, efface ses fichiers. Renvoie le nombre de salons fermés. */
+  remove(id: string, version: string): Promise<number>;
   dispose(): Promise<void>;
 }
 
@@ -31,12 +36,12 @@ export function createRegistry(opts: { dataDir: string; store: RoomStore; runner
       .sort((a, b) => semver.rcompare(a.version, b.version))[0];
 
   return {
-    install(zip) {
-      const run = chain.then(() => installPlugin(opts, zip));
+    install(zip, revive = false) {
+      const run = chain.then(() => installPlugin(opts, zip, revive));
       chain = run.catch(() => undefined);
       return run;
     },
-    list: () => store.listPlugins(),
+    list: () => store.listPlugins().filter((p) => p.status !== 'removed'),
     catalog() {
       const ids = new Set(store.listPlugins().map((p) => p.id));
       return [...ids]
@@ -49,7 +54,7 @@ export function createRegistry(opts: { dataDir: string; store: RoomStore; runner
     pluginDir,
     sandbox(id, version) {
       const rec = store.getPlugin(id, version);
-      if (!rec) throw new Error(`plugin ${id}@${version} non installé`);
+      if (!rec || rec.status === 'removed') throw new Error(`plugin ${id}@${version} non installé`);
       const key = JSON.stringify([id, version]);
       let sb = sandboxes.get(key);
       if (!sb) {
@@ -59,6 +64,22 @@ export function createRegistry(opts: { dataDir: string; store: RoomStore; runner
       return sb;
     },
     setStatus: (id, version, status) => store.setPluginStatus(id, version, status),
+    remove(id, version) {
+      const run = chain.then(async () => {
+        store.setPluginStatus(id, version, 'removed');
+        const closed = store.deleteUnfinished(id, version);
+        const key = JSON.stringify([id, version]);
+        const sb = sandboxes.get(key);
+        sandboxes.delete(key);
+        await sb?.dispose();
+        fs.rmSync(pluginDir(id, version), { recursive: true, force: true });
+        const idDir = path.join(opts.dataDir, 'plugins', id);
+        if (fs.existsSync(idDir) && fs.readdirSync(idDir).length === 0) fs.rmdirSync(idDir);
+        return closed;
+      });
+      chain = run.catch(() => undefined);
+      return run;
+    },
     async dispose() {
       const all = [...sandboxes.values()];
       sandboxes.clear();

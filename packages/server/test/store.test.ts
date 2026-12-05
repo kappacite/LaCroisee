@@ -132,6 +132,19 @@ function runStoreContract(name: string, factory: () => RoomStore): void {
       expect(s.getRoom('NEW')).toBeDefined();
     });
 
+    it('deleteUnfinished closes only the unfinished rooms of one plugin version, cascading', () => {
+      open();
+      s.createRoom(room('A'));
+      s.createRoom(room('B', { status: 'playing' }));
+      s.createRoom(room('F', { status: 'finished' }));
+      s.createRoom(room('V', { pluginVersion: '9.9.9' }));
+      s.createRoom(room('Q', { pluginId: 'q' }));
+      s.addPlayer(player('A', '0'));
+      expect(s.deleteUnfinished('p', '1.0.0')).toBe(2);
+      expect(['A', 'B', 'F', 'V', 'Q'].map((c) => s.getRoom(c) !== undefined)).toEqual([false, false, true, true, true]);
+      expect(s.getPlayers('A')).toEqual([]);
+    });
+
     it('listFinished filters by plugin, ordered by updatedAt', () => {
       open();
       s.createRoom(room('B', { status: 'finished', updatedAt: 5 }));

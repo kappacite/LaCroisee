@@ -164,6 +164,14 @@ describe('admin', () => {
     expect(((await (await fetch(`${base}/api/catalog`)).json()) as unknown[]).length).toBe(0);
     expect((await patch('1.0.0', 'x')).status).toBe(400);
     expect((await patch('9.9.9', 'active')).status).toBe(404);
+    const del = (v: string, h: Record<string, string> = admin) => fetch(`${base}/api/admin/plugins/tictactoe/${v}`, { method: 'DELETE', headers: h });
+    expect((await del('1.0.0', {})).status).toBe(401);
+    const d = await del('1.0.0');
+    expect(d.status).toBe(200);
+    expect(await d.json()).toEqual({ id: 'tictactoe', version: '1.0.0', closedRooms: 0 });
+    expect(((await (await fetch(`${base}/api/admin/plugins`, { headers: admin })).json()) as unknown[]).length).toBe(0);
+    expect((await del('1.0.0')).status).toBe(404);
+    expect((await patch('1.0.0', 'active')).status).toBe(404);
   });
 
   it('invalid zip -> 422 with errors', async () => {
