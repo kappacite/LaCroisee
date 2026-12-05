@@ -16,10 +16,14 @@ export class InstallError extends Error {
   }
 }
 
-/** Validates, test-loads in the sandbox, archives under <dataDir>/plugins/<id>/<version>, records it. */
+/**
+ * Validates, test-loads in the sandbox, archives under <dataDir>/plugins/<id>/<version>, records it.
+ * A version removed by the admin stays removed (bundled games don't come back), unless `revive` (admin upload).
+ */
 export async function installPlugin(
   opts: { dataDir: string; store: RoomStore; runnerPath: string },
   zip: Buffer,
+  revive = false,
 ): Promise<PluginRecord> {
   const { manifest, files, sha256 } = await readPluginZip(zip).catch((e: unknown) => {
     throw e instanceof PluginZipError ? new InstallError('INVALID_ZIP', e.errors) : e;
@@ -29,9 +33,13 @@ export async function installPlugin(
   if (!isEngineCompatible(range)) throw new InstallError('INCOMPATIBLE_ENGINE', [`engineApi ${range} incompatible avec ce moteur`]);
 
   const existing = opts.store.getPlugin(manifest.id, manifest.version);
-  if (existing) {
+  const reviving = existing?.status === 'removed' && revive;
+  if (existing && !reviving) {
     if (existing.sha256 === sha256) return existing;
     throw new InstallError('ALREADY_INSTALLED', [`${manifest.id}@${manifest.version} existe déjà avec un contenu différent`]);
+  }
+  if (reviving && existing.sha256 !== sha256) {
+    throw new InstallError('ALREADY_INSTALLED', [`${manifest.id}@${manifest.version} a été supprimé : change le numéro de version pour installer un autre contenu`]);
   }
 
   const pluginsDir = path.join(opts.dataDir, 'plugins');
@@ -61,6 +69,10 @@ export async function installPlugin(
     fs.rmSync(staging, { recursive: true, force: true });
     if (fs.existsSync(idDir) && fs.readdirSync(idDir).length === 0) fs.rmdirSync(idDir);
     throw e;
+  }
+  if (existing) {
+    opts.store.setPluginStatus(manifest.id, manifest.version, 'active');
+    return { ...existing, status: 'active' };
   }
   const record: PluginRecord = { id: manifest.id, version: manifest.version, manifest, sha256, status: 'active', installedAt: Date.now() };
   opts.store.addPlugin(record);

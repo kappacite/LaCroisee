@@ -81,6 +81,22 @@ function Panel({ token, onLogout, onDenied }: { token: string; onLogout: () => v
     }
   }
 
+  async function remove(p: PluginRecord) {
+    const what = `${p.manifest.name} ${p.version}`;
+    if (!window.confirm(`Supprimer définitivement ${what} ? Ses fichiers sont effacés et ses parties en cours sont fermées.`)) return;
+    setBusy(true);
+    try {
+      const { closedRooms } = await api.admin.remove(token, p.id, p.version);
+      setPlugins((l) => l && l.filter((x) => !(x.id === p.id && x.version === p.version)));
+      say(`${what} supprimé${closedRooms ? ` · ${closedRooms} partie${closedRooms > 1 ? 's' : ''} en cours fermée${closedRooms > 1 ? 's' : ''}` : ''}`);
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 429)) onDenied(e);
+      else say(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <div className="admin-head">
@@ -135,6 +151,9 @@ function Panel({ token, onLogout, onDenied }: { token: string; onLogout: () => v
                 <th>Installé le</th>
                 <th>SHA-256</th>
                 <th>Statut</th>
+                <th>
+                  <span className="visually-hidden">Supprimer</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -151,6 +170,18 @@ function Panel({ token, onLogout, onDenied }: { token: string; onLogout: () => v
                       <input type="checkbox" checked={p.status === 'active'} disabled={busy} onChange={() => void toggle(p)} />
                       {p.status === 'active' ? 'Actif' : 'Désactivé'}
                     </label>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="admin-remove"
+                      disabled={busy}
+                      aria-label={`Supprimer ${p.manifest.name} ${p.version}`}
+                      title="Supprimer ce jeu"
+                      onClick={() => void remove(p)}
+                    >
+                      ×
+                    </button>
                   </td>
                 </tr>
               ))}

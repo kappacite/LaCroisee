@@ -21,7 +21,8 @@ export interface PlayerRecord {
   tokenHash: string;
   isHost: boolean;
 }
-export type PluginStatus = 'active' | 'disabled';
+/** removed : supprimé par l'admin (fichiers effacés) ; gardé pour que les jeux embarqués ne reviennent pas au redémarrage. */
+export type PluginStatus = 'active' | 'disabled' | 'removed';
 export interface PluginRecord {
   id: string;
   version: string;
@@ -53,6 +54,8 @@ export interface RoomStore {
   listFinished(pluginId?: string): RoomRecord[];
   /** Deletes non-finished rooms with updatedAt < olderThan (and their players/actions). Returns the count. */
   purgeAbandoned(olderThan: number): number;
+  /** Deletes the non-finished rooms of one plugin version (and their players/actions). Returns the count. */
+  deleteUnfinished(pluginId: string, version: string): number;
   addPlugin(p: PluginRecord): void;
   getPlugin(id: string, version: string): PluginRecord | undefined;
   listPlugins(): PluginRecord[];

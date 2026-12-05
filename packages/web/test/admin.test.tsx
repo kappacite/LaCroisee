@@ -8,7 +8,7 @@ import { App } from '../src/app';
 
 vi.mock('../src/api', async (orig) => ({
   ...(await orig<typeof import('../src/api')>()),
-  api: { admin: { list: vi.fn(), upload: vi.fn(), setStatus: vi.fn() } },
+  api: { admin: { list: vi.fn(), upload: vi.fn(), setStatus: vi.fn(), remove: vi.fn() } },
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -132,4 +132,21 @@ test('échec 500 du chargement : carte d’erreur, pas de chargement infini', as
   await login();
   expect(el.querySelector('.admin-error')!.textContent).toContain('Erreur serveur');
   expect(el.textContent).not.toContain('Chargement…');
+});
+
+test('croix : confirmation, suppression de la ligne, annonce des parties fermées ; annuler ne fait rien', async () => {
+  await login();
+  const cross = () => el.querySelector<HTMLButtonElement>('button[aria-label="Supprimer DAMES 1.0.0"]');
+  expect(cross()).not.toBeNull();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  await click(cross()!);
+  expect(api.admin.remove).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);
+  vi.mocked(api.admin.remove).mockResolvedValue({ closedRooms: 2 });
+  await click(cross()!);
+  expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('DAMES 1.0.0'));
+  expect(api.admin.remove).toHaveBeenCalledWith('sesame', 'dames', '1.0.0');
+  expect(cross()).toBeNull();
+  expect(el.textContent).toContain('DAMES 1.0.0 supprimé · 2 parties en cours fermées');
+  confirm.mockRestore();
 });

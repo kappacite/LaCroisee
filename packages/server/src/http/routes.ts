@@ -182,7 +182,7 @@ export function buildRoutes({ config, registry, rooms }: HttpDeps): Route[] {
       handler: async ({ req }) => {
         requireAdmin(req);
         const zip = await readBody(req, ZIP_LIMITS.maxZipBytes, ['application/zip', 'application/octet-stream']);
-        return { status: 201, body: await registry.install(zip) };
+        return { status: 201, body: await registry.install(zip, true) };
       },
     },
     {
@@ -200,9 +200,20 @@ export function buildRoutes({ config, registry, rooms }: HttpDeps): Route[] {
         requireAdmin(req);
         const [id, version] = [decode(params[0] ?? ''), decode(params[1] ?? '')];
         const b = await readJson(req, statusBody);
-        if (!registry.get(id, version)) throw notFound();
+        if (registry.get(id, version)?.status === 'removed' || !registry.get(id, version)) throw notFound();
         registry.setStatus(id, version, b.status);
         return { status: 200, body: { id, version, status: b.status } };
+      },
+    },
+    {
+      method: 'DELETE',
+      pattern: /^\/api\/admin\/plugins\/([^/]+)\/([^/]+)$/,
+      handler: async ({ req, params }) => {
+        requireAdmin(req);
+        const [id, version] = [decode(params[0] ?? ''), decode(params[1] ?? '')];
+        const rec = registry.get(id, version);
+        if (!rec || rec.status === 'removed') throw notFound();
+        return { status: 200, body: { id, version, closedRooms: await registry.remove(id, version) } };
       },
     },
   ];

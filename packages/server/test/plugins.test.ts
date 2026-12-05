@@ -142,4 +142,30 @@ describe('plugin registry', () => {
     mk(s);
     expect(reg.catalog()).toEqual(before);
   });
+
+  it('removes a version: files, list, catalog, its unfinished rooms; bundled re-install keeps it removed; admin upload revives it', async () => {
+    const s = store();
+    dataDir = fs.mkdtempSync(path.join(root, 'd-'));
+    mk(s);
+    await reg.install(tttZip);
+    await reg.sandbox('tictactoe', '1.0.0').createMatch(2, 's');
+    const room = { code: 'R', pluginId: 'tictactoe', pluginVersion: '1.0.0', seed: 's', match: null, result: null, source: 'human', createdAt: 1, updatedAt: 1 } as const;
+    s.createRoom({ ...room, status: 'lobby' });
+    s.createRoom({ ...room, code: 'F', status: 'finished' });
+    expect(await reg.remove('tictactoe', '1.0.0')).toBe(1);
+    expect(reg.list()).toEqual([]);
+    expect(reg.catalog()).toEqual([]);
+    expect(pluginsLeft()).toEqual([]);
+    expect(() => reg.sandbox('tictactoe', '1.0.0')).toThrow();
+    expect([s.getRoom('R'), s.getRoom('F')].map(Boolean)).toEqual([false, true]);
+    // jeux embarqués / inbox : la même archive ne fait pas revenir le jeu
+    expect((await reg.install(tttZip)).status).toBe('removed');
+    expect(reg.catalog()).toEqual([]);
+    // un autre contenu sous la même version est refusé
+    expect(await codeOf(reg.install(await variant({ description: 'autre' }), true))).toBe('ALREADY_INSTALLED');
+    // envoi par l'admin : réinstallé
+    expect((await reg.install(tttZip, true)).status).toBe('active');
+    expect(reg.catalog().map((m) => m.id)).toEqual(['tictactoe']);
+    expect(fs.existsSync(path.join(reg.pluginDir('tictactoe', '1.0.0'), 'server/rules.js'))).toBe(true);
+  });
 });

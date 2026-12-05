@@ -75,5 +75,7 @@ export const api = {
     setStatus: async (token: string, id: string, version: string, status: 'active' | 'disabled'): Promise<void> => {
       await call('PATCH', `/api/admin/plugins/${enc(id)}/${enc(version)}`, { token, json: { status } });
     },
+    remove: (token: string, id: string, version: string) =>
+      call<{ closedRooms: number }>('DELETE', `/api/admin/plugins/${enc(id)}/${enc(version)}`, { token }),
   },
 };

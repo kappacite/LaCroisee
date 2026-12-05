@@ -99,6 +99,7 @@ export function createSqliteStore(file: string): RoomStore {
   const selFinished = db.prepare("SELECT * FROM rooms WHERE status = 'finished' ORDER BY updated_at");
   const selFinishedBy = db.prepare("SELECT * FROM rooms WHERE status = 'finished' AND plugin_id = ? ORDER BY updated_at");
   const delStale = db.prepare("DELETE FROM rooms WHERE status <> 'finished' AND updated_at < ?");
+  const delUnfinished = db.prepare("DELETE FROM rooms WHERE status <> 'finished' AND plugin_id = ? AND plugin_version = ?");
   const insPlugin = db.prepare('INSERT INTO plugins (id, version, manifest, sha256, status, installed_at) VALUES (?, ?, ?, ?, ?, ?)');
   const selPlugin = db.prepare('SELECT * FROM plugins WHERE id = ? AND version = ?');
   const selPlugins = db.prepare('SELECT * FROM plugins ORDER BY installed_at, id, version');
@@ -149,6 +150,7 @@ export function createSqliteStore(file: string): RoomStore {
     listFinished: (pluginId) =>
       ((pluginId === undefined ? selFinished.all() : selFinishedBy.all(pluginId)) as Row[]).map(toRoom),
     purgeAbandoned: (olderThan) => Number(delStale.run(olderThan).changes),
+    deleteUnfinished: (pluginId, version) => Number(delUnfinished.run(pluginId, version).changes),
     addPlugin: (p) => {
       insPlugin.run(p.id, p.version, JSON.stringify(p.manifest), p.sha256, p.status, p.installedAt);
     },

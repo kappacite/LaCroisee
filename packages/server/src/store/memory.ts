@@ -79,6 +79,18 @@ export function createMemoryStore(): RoomStore {
       }
       return n;
     },
+    deleteUnfinished(pluginId, version) {
+      let n = 0;
+      for (const [code, r] of rooms) {
+        if (r.status !== 'finished' && r.pluginId === pluginId && r.pluginVersion === version) {
+          rooms.delete(code);
+          players.delete(code);
+          actions.delete(code);
+          n++;
+        }
+      }
+      return n;
+    },
     addPlugin(p) {
       const k = pkey(p.id, p.version);
       if (plugins.has(k)) throw new Error(`plugin ${p.id}@${p.version} exists`);
