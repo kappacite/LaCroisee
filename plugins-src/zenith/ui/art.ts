@@ -83,7 +83,6 @@ export function carte(k: Kind | null, largeur: number): HTMLElement {
   const c = CARDS[k];
   const bandeau = el('div', 'zn-carte-cout', String(c.cost));
   bandeau.style.background = COUT_COULEUR[c.cost];
-  e.setAttribute('aria-label', `${c.name}, ${c.cost} Soleil${c.cost > 1 ? 's' : ''} : ${c.text}`);
   e.append(bandeau, el('div', 'zn-carte-vide'), el('div', 'zn-carte-nom', c.name), el('div', 'zn-carte-texte', c.text));
   return e;
 }

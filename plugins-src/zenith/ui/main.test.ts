@@ -95,4 +95,23 @@ describe('ui zenith', () => {
     fail('Ce n’est pas ton tour.');
     expect(root.querySelector('.wg-toast')!.getAttribute('role')).toBe('alert');
   });
+
+  it('une main de 10 cartes se chevauche pour tenir avant le carnet de bord', () => {
+    const { root, show } = setup();
+    show(view({ step: 'jouer', suns: 3, hand: Array(10).fill('vent') }));
+    const cartes = [...root.querySelectorAll<HTMLElement>('[data-carte]')];
+    expect(cartes).toHaveLength(10);
+    expect(cartes[0]!.style.marginLeft).toBe('');
+    const pas = Math.floor(642 / 9);
+    expect(cartes[1]!.style.marginLeft).toBe(`${pas - 142}px`);
+    expect(128 + 9 * pas).toBeLessThanOrEqual(770);
+    expect(cartes[0]!.getAttribute('aria-label')).toContain('Vent tournant');
+  });
+
+  it('Grappin sans adversaire muni de cartes se joue directement', () => {
+    const { root, client, show } = setup();
+    show(view({ step: 'jouer', suns: 1, hand: ['grappin'], cards: { a: 1, b: 0, c: 0 } }));
+    click(root.querySelector('[data-carte="grappin"]')!);
+    expect(client.act).toHaveBeenCalledWith('jouer', { card: 'grappin' });
+  });
 });

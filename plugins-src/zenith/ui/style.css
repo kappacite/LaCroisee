@@ -53,6 +53,8 @@ body { margin: 0; background: #8EC3EC; overflow: clip; }
 .zn-moi { position: absolute; left: 30px; top: 560px; width: 180px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .zn-main { position: absolute; left: 260px; top: 560px; display: flex; gap: 14px; }
 .zn-carte-btn { padding: 0; border: 0; background: none; border-radius: 12px; text-align: left; }
+.zn-carte-btn { position: relative; }
+.zn-carte-btn:hover, .zn-carte-btn:focus-visible { z-index: 5; }
 .zn-carte-btn:not(:disabled):hover { transform: translateY(-8px); }
 .zn-carte-btn--cher { opacity: .5; }
 .zn-carte { --k: 1; box-sizing: border-box; border-radius: 12px; background: #FFF8EE; box-shadow: 0 8px 20px rgba(35,50,74,.2); overflow: hidden; display: flex; flex-direction: column; color: #23324A; }

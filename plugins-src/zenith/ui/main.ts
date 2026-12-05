@@ -130,14 +130,20 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
 
   function renderMain(v: View, canPlay: boolean): HTMLElement {
     const main = el('div', 'zn-main');
+    // La main tient entre x=260 et x=1030 : au-delà de 5 cartes, elles se chevauchent (marge négative calculée).
+    const n = v.hand.length;
+    const pas = n <= 5 ? 142 : Math.floor((770 - 128) / (n - 1));
     for (const k of v.hand) {
       const c = CARDS[k];
       const cher = c.cost > v.suns || (k === 'larguer' && v.corde2);
       const b = btn('', `zn-carte-btn${cher ? ' zn-carte-btn--cher' : ''}`, () => {
-        if (CIBLE_CARTES.includes(k) || DIR_CARTES.includes(k)) { armed = k; rerender(); }
+        const grappinSansCible = k === 'grappin' && v.seats.every((p) => p === v.me || (v.cards[p] ?? 0) === 0);
+        if (!grappinSansCible && (CIBLE_CARTES.includes(k) || DIR_CARTES.includes(k))) { armed = k; rerender(); }
         else client.act('jouer', { card: k });
       });
       b.dataset.carte = k;
+      if (main.children.length > 0) b.style.marginLeft = `${pas - 128 - 14}px`; // le gap de 14px est déjà compté
+      b.setAttribute('aria-label', `${c.name}, ${c.cost} Soleil${c.cost > 1 ? 's' : ''} : ${c.text}`);
       b.disabled = !canPlay || cher;
       b.dataset.focus = `carte-${k}`;
       b.append(carte(k, 128));
