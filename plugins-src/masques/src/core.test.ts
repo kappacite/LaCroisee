@@ -227,7 +227,7 @@ describe('journal et copies', () => {
     expect(choices(c, 1, {}).filter((o) => o.copy === 2 && o.target === 0).map((o) => [o.target, o.to])).toEqual([[0, 0], [0, 1], [0, 2]]);
     const s = mk(c);
     act(s, 1, { copy: 2, target: 0, to: 1 }, 0);
-    expect(names(s.c)).toEqual(['decret']);
+    expect(names(s.c)).toEqual(['garde', 'decret']);
     const e: Cortege = [[inv('espionne', 1)], [inv('comedien', 0, 'p0')], [inv('garde', 2, 'p2')]];
     expect(choices(e, 1, {})).toEqual([{ copy: 0, target: 0 }, { copy: 0, target: 2 }]);
     const t = mk(e, { p2: 2 });
