@@ -347,6 +347,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk
 
+  plugins-src/zenith:
+    dependencies:
+      '@webgames/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+
 packages:
 
   '@cacheable/memory@2.2.0':
