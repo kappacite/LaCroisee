@@ -103,6 +103,7 @@ export function recrue(id: string): HTMLElement {
 /** Petite carte du bosquet (recrue, Foyer ou Gardien actif). */
 export function mini(id: string): HTMLElement {
   const d = el('div', 'sy-mini');
+  d.setAttribute('role', 'img');
   d.setAttribute('aria-label', label(id));
   d.title = label(id);
   const r = REC[id];

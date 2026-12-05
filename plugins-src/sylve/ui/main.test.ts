@@ -89,6 +89,17 @@ describe('ui sylve', () => {
     expect(root.querySelector('.sy-des')!.textContent).toContain('<img src=x>'); // la Chapardeuse adverse s'éveille aussi
   });
 
+  it('sur le lancer d un autre ou son tour bonus, mon Gardien actif au total n est pas souligné', () => {
+    const { root, show } = setup();
+    const a = pl({ foyers: [], recrues: own('herisson'), gardiens: own('chouette-des-brumes') }); // 9 et 9
+    show(view({ turn: 'b', rolled: true, dice: [4, 5], players: { a, b: pl(), c: pl() } }, { active: ['b'] }));
+    const col9 = root.querySelector('.sy-bosquet [data-n="9"]')!;
+    expect(col9.querySelector('.sy-mini[aria-label^="Chouette"]')!.classList.contains('sy-eveil')).toBe(false);
+    expect(col9.querySelector('.sy-mini[aria-label^="Hérisson"]')!.classList.contains('sy-eveil')).toBe(true);
+    show(view({ turn: 'b', rolled: true, dice: [4, 5], onlyActive: true, players: { a, b: pl(), c: pl() } }, { active: ['b'] }));
+    expect(root.querySelectorAll('.sy-bosquet .sy-eveil').length).toBe(0);
+  });
+
   it('pseudos par textContent ; type et affinité ont un aria-label', () => {
     const { root, show } = setup();
     show(view({ turn: 'b', log: ['@{b} lance les dés : 3 + 4 = 7.'], players: { a: pl({ recrues: own('chapardeuse') }), b: pl({ mainCount: 2 }), c: pl() } }, { active: ['b'] }));
@@ -99,6 +110,7 @@ describe('ui sylve', () => {
     expect(carte.querySelector('[aria-label="Apprentie"] svg')).not.toBeNull();
     expect(carte.querySelector('[aria-label="du Crépuscule"] svg')).not.toBeNull();
     expect(root.querySelector('.sy-adv')!.textContent).toContain('2 en main'); // seulement le nombre
+    expect(root.querySelector('.sy-adv-ligne')!.textContent).toBe('Numéros : 6, 8'); // les Foyers comptent
     expect(button(root, 'Lancer les dés')).toBeUndefined(); // pas mon tour : aucune action
     expect(root.querySelector('.sy-attente')!.textContent).toBe('<img src=x> joue…');
   });

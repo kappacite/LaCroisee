@@ -3,9 +3,9 @@
 import '@webgames/sdk/theme.css';
 import './style.css';
 import { connect, type GameClient } from '@webgames/sdk/client';
-import type { Need } from '../src/core.ts';
+import type { Need, Owned } from '../src/core.ts';
 import type { View } from '../src/rules.ts';
-import { FOY, GAR, REC, de, eclat, el, label, mini, nom, recrue, texte } from './art.ts';
+import { FOY, GAR, REC, de, eclat, el, label, mini, nom, numeros, recrue, texte } from './art.ts';
 
 type PV = Parameters<Parameters<GameClient<View>['onView']>[0]>[0];
 type Pl = View['players'][string];
@@ -13,6 +13,7 @@ const W = 1366;
 const H = 768;
 const COL_H = 220; // hauteur d'une colonne du bosquet
 const MINI_H = 72;
+const MAX_VUES = 6; // cartes dessinées par colonne avant le compteur « +N »
 const plural = (n: number, w: string, ws = `${w}s`): string => `${n} ${n > 1 ? ws : w}`;
 const EMPTY: Pl = { eclats: 0, foyers: [], recrues: [], gardiens: [], mainCount: 0 };
 
@@ -45,14 +46,14 @@ function action(text: string, cls: string, why: string | null, onclick: () => vo
 const fromTurn = (v: View): string[] => { const i = v.seats.indexOf(v.turn); return [...v.seats.slice(i), ...v.seats.slice(0, i)]; };
 
 /** Ce qui s'éveille sur ce total (Foyers, Gardiens actifs du joueur du tour, recrues), dans l'ordre de la file. */
-function wakes(v: View, total: number): { owner: string; card: string }[] {
+function wakes(v: View, total: number): (Owned & { owner: string })[] {
   // ponytail: recalculé depuis la vue ; une carte gagnée ou perdue pendant la résolution change la liste (le jeu, lui, a figé sa file).
-  const out: { owner: string; card: string }[] = [];
+  const out: (Owned & { owner: string })[] = [];
   for (const p of v.onlyActive ? [v.turn] : fromTurn(v)) {
     const pl = v.players[p] ?? EMPTY;
-    for (const c of pl.foyers) if (FOY[c.card]?.ns.includes(total)) out.push({ owner: p, card: c.card });
-    if (p === v.turn) for (const c of pl.gardiens) if (GAR[c.card]?.n === total) out.push({ owner: p, card: c.card });
-    for (const c of pl.recrues) if (REC[c.card]?.n === total) out.push({ owner: p, card: c.card });
+    for (const c of pl.foyers) if (FOY[c.card]?.ns.includes(total)) out.push({ ...c, owner: p });
+    if (p === v.turn) for (const c of pl.gardiens) if (GAR[c.card]?.n === total) out.push({ ...c, owner: p });
+    for (const c of pl.recrues) if (REC[c.card]?.n === total) out.push({ ...c, owner: p });
   }
   return out;
 }
@@ -116,17 +117,14 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     e.prepend(eclat(14));
     e.setAttribute('aria-label', plural(pl.eclats, 'Éclat'));
     tete.append(el('b', '', client.nameOf(p)), e);
-    const nums = el('span', 'sy-adv-nums', 'Numéros : ');
-    const ns = pl.recrues.map((c) => REC[c.card]?.n ?? 0).sort((a, b) => a - b);
-    if (!ns.length) nums.append('aucune recrue');
-    ns.forEach((n, i) => { if (i) nums.append(' · '); nums.append(n === total ? el('b', '', String(n)) : String(n)); });
-    nums.title = nums.textContent ?? '';
+    // Foyers et recrues (et Gardiens actifs) fusionnés, sans doublons
+    const ns = [...new Set([...pl.foyers, ...pl.gardiens, ...pl.recrues].flatMap((c) => numeros(c.card)))].sort((a, b) => a - b);
+    const nums = el('span', 'sy-adv-ligne', 'Numéros : ');
+    ns.forEach((n, i) => { if (i) nums.append(', '); nums.append(n === total ? el('b', '', String(n)) : String(n)); });
+    const gard = pl.gardiens.length ? ` · Éveillés : ${pl.gardiens.map((c) => nom(c.card)).join(', ')}` : '';
+    nums.append(gard);
+    nums.title = [nums.textContent ?? '', ...pl.gardiens.map((c) => label(c.card))].join('\n');
     d.append(tete, el('span', 'sy-adv-info', `${plural(pl.gardiens.length, 'Gardien éveillé', 'Gardiens éveillés')} · ${plural(pl.recrues.length, 'recrue')} · ${pl.mainCount} en main`), nums);
-    if (pl.gardiens.length) {
-      const g = el('span', 'sy-adv-gard', `Éveillés : ${pl.gardiens.map((c) => nom(c.card)).join(', ')}`);
-      g.title = pl.gardiens.map((c) => label(c.card)).join('\n');
-      d.append(g);
-    }
     return d;
   }
 
@@ -178,13 +176,15 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const total = v.dice[0] + v.dice[1];
     const w = wakes(v, total);
     d.append(de(v.dice[0]), de(v.dice[1]), el('span', 'sy-total', String(total)));
-    txt.append(el('b', '', `Le ${total} s’éveille`),
-      el('span', '', w.length ? w.map((x) => `${nom(x.card)} (${qui(v, x.owner)})`).join(' · ') : 'Rien ne s’éveille.'));
+    const liste = el('span', '', w.length ? w.map((x) => `${nom(x.card)} (${qui(v, x.owner)})`).join(' · ') : 'Rien ne s’éveille.');
+    liste.title = liste.textContent ?? '';
+    txt.append(el('b', '', `Le ${total} s’éveille`), liste);
     const cur = v.queue[0];
     if (v.pending && cur) {
-      txt.append(el('span', 'sy-des-attente', v.pending.who === v.me
+      const att = txt.appendChild(el('span', 'sy-des-attente', v.pending.who === v.me
         ? `${nom(cur.card)} : ${CONSIGNES[v.pending.need.k](v.pending.need)}`
         : `En attente de ${client.nameOf(v.pending.who)} : ${nom(cur.card)}.`));
+      att.title = att.textContent ?? '';
     }
     d.append(txt);
     return d;
@@ -192,6 +192,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
 
   function renderBosquet(v: View, total: number | null): HTMLElement {
     const me = v.players[v.me] ?? EMPTY;
+    const eveil = new Set(total === null ? [] : wakes(v, total).filter((w) => w.owner === v.me).map((w) => w.uid)); // même source que « Le N s'éveille »
     const s = el('section', 'sy-bosquet');
     s.setAttribute('aria-label', 'Ton bosquet');
     const t = el('div', 'sy-titre');
@@ -210,13 +211,23 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
       col.dataset.n = String(n);
       const h = el('span', `sy-coln${n === total ? ' sy-coln--total' : cards.length ? ' sy-coln--plein' : ''}`, String(n));
       const pile = el('div', 'sy-colpile');
-      const step = cards.length > 1 ? Math.min(MINI_H + 6, (COL_H - MINI_H) / (cards.length - 1)) : 0; // trop de cartes : elles se chevauchent
-      cards.forEach((c, i) => {
+      // trop de cartes : elles se chevauchent ; au-delà de MAX_VUES, les dernières sont comptées « +N »
+      const vues = cards.length > MAX_VUES ? cards.slice(0, MAX_VUES - 1) : cards;
+      const step = vues.length > 1 ? Math.min(MINI_H + 6, (COL_H - MINI_H - (vues.length < cards.length ? 22 : 0)) / (vues.length - 1)) : 0;
+      vues.forEach((c, i) => {
         const m = mini(c.card);
         m.style.top = `${i * step}px`;
-        if (n === total && (!v.onlyActive || v.turn === v.me)) m.classList.add('sy-eveil');
+        if (n === total && eveil.has(c.uid)) m.classList.add('sy-eveil'); // un Foyer a deux colonnes
         pile.append(m);
       });
+      if (vues.length < cards.length) {
+        const reste = cards.slice(vues.length);
+        const plus = el('span', `sy-plus${n === total && reste.some((c) => eveil.has(c.uid)) ? ' sy-plus--eveil' : ''}`, `+${reste.length}`);
+        plus.setAttribute('role', 'img');
+        plus.setAttribute('aria-label', `Et ${reste.map((c) => label(c.card)).join(' ; ')}`);
+        plus.title = reste.map((c) => nom(c.card)).join(', ');
+        pile.append(plus);
+      }
       col.append(h, pile);
       grille.append(col);
     }
@@ -232,6 +243,7 @@ export function mount(root: HTMLElement, client: GameClient<View>): void {
     const g = GAR[id];
     const c = el('span', `sy-chip${eveille ? ' sy-chip--eveille' : ''}`, `${nom(id)} · ${g?.n ?? 'passif'}`);
     c.title = texte(id);
+    c.setAttribute('role', 'img');
     c.setAttribute('aria-label', label(id));
     return c;
   }

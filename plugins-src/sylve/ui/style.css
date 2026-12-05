@@ -21,14 +21,14 @@ body { margin: 0; background: #17211A; overflow: clip; }
 .sy-but { margin-left: auto; font-size: 13px; color: #B5AE98; }
 
 /* Adversaires */
-.sy-advs { position: absolute; left: 24px; top: 70px; width: 220px; height: 306px; display: flex; flex-direction: column; gap: 8px; }
-.sy-adv { flex: 0 1 auto; min-height: 0; overflow: hidden; padding: 8px 12px; border-radius: 12px; background: rgba(18,26,20,.65); border: 1px solid rgba(242,184,75,.2); display: flex; flex-direction: column; gap: 3px; }
+.sy-advs { position: absolute; left: 24px; top: 70px; width: 220px; height: 312px; display: flex; flex-direction: column; gap: 8px; }
+.sy-adv { overflow: hidden; padding: 7px 12px; border-radius: 12px; background: rgba(18,26,20,.65); border: 1px solid rgba(242,184,75,.2); display: flex; flex-direction: column; gap: 2px; line-height: 1.3; flex: none; }
 .sy-adv--actif { border: 2px solid var(--ambre); background: rgba(242,184,75,.1); }
 .sy-adv-tete { display: flex; justify-content: space-between; gap: 8px; }
 .sy-adv-tete b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sy-adv-info { font-size: 12px; color: #CFE0B8; }
-.sy-adv-nums, .sy-adv-gard { font-size: 11px; color: #B5AE98; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sy-adv-nums b { color: var(--ambre); }
+.sy-adv-ligne { font-size: 11px; color: #B5AE98; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sy-adv-ligne b { color: var(--ambre); }
 
 /* Clairière */
 .sy-clairiere { position: absolute; left: 264px; top: 70px; width: 760px; display: flex; flex-direction: column; gap: 8px; }
@@ -85,7 +85,7 @@ body { margin: 0; background: #17211A; overflow: clip; }
 .sy-act { flex: none; min-height: 50px; border: 0; border-radius: 12px; background: var(--ambre); color: #2A2418; font-size: 15px; font-weight: 800; text-align: left; padding: 0 14px; }
 .sy-act--calme { background: transparent; border: 2px solid rgba(242,184,75,.6); color: #EDE6D3; }
 .sy-act--fin { min-height: 46px; background: rgba(239,230,207,.12); color: #EDE6D3; text-align: center; }
-.sy-act:disabled { opacity: .4; }
+.sy-act:disabled, .sy-act--calme:disabled, .sy-act--fin:disabled { background: rgba(239,230,207,.06); border: 2px dashed rgba(181,174,152,.45); color: #8C8470; opacity: 1; }
 .sy-attente { margin: 0; font-size: 14px; color: var(--ambre); }
 .sy-chron { font-family: var(--titre); font-size: 16px; font-weight: 800; margin-top: 6px; }
 .sy-lignes { flex: 1; min-height: 0; overflow-y: auto; font-size: 13px; line-height: 1.45; display: flex; flex-direction: column; gap: 6px; color: #D9D2BE; }
@@ -100,6 +100,8 @@ body { margin: 0; background: #17211A; overflow: clip; }
 .sy .sy-toast { position: absolute; inset-inline: auto; margin: 0; width: auto; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20; max-width: 640px; padding: 10px 14px; border-radius: 10px; background: #EFE6CF; color: #2A2418; font-size: 14px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 /* 4 adversaires : fiches resserrées pour tenir au-dessus du bosquet */
 .sy-advs--serre { gap: 6px; }
-.sy-advs--serre .sy-adv { padding: 4px 10px; gap: 1px; }
+.sy-advs--serre .sy-adv { padding: 4px 10px; gap: 0; line-height: 1.25; }
 .sy-advs--serre .sy-adv-tete { font-size: 14px; }
 .sy-advs--serre .sy-adv-info { font-size: 11px; }
+.sy-plus { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; border-radius: 8px; background: #2E4632; border: 1px solid var(--ambre); color: #EDE6D3; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.sy-plus--eveil { background: var(--ambre); color: #2A2418; }
