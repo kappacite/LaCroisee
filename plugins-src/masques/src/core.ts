@@ -58,8 +58,14 @@ function own(p: Perso, c: Cortege, i: number): Choice[] {
     case 'poison': return each(c.length).map((target) => ({ target }));
     case 'decret': // ponytail: un Décret seul dans le cortège ne fait rien (il reste) ; règle muette
       return each(c.length).filter((k) => k !== i).flatMap((target) => {
-        const len = c.length - (c[target]!.length === 1 ? 1 : 0);
-        return each(len + 1).map((to) => ({ target, to }));
+        const base = each(c.length).filter((k) => !(k === target && c[k]!.length === 1));
+        const seen = new Set<string>(); // deux places qui donnent le même cortège une fois le Décret parti : une seule question
+        return each(base.length + 1).map((to) => ({ target, to })).filter(({ to }) => {
+          const arr: number[] = [...base];
+          arr.splice(to, 0, -1);
+          const key = (c[i]!.length === 1 ? arr.filter((k) => k !== i) : arr).join();
+          return !seen.has(key) && !!seen.add(key);
+        });
       });
     default: return [{}]; // prétendant, comtesse, traquenard, complot (comédien traité à part)
   }
@@ -85,7 +91,7 @@ export function unmask(s: { c: Cortege; scores: Record<string, number> }, i: num
 }
 
 /** Applique l'action (carte face visible en i). Ne touche pas au curseur de résolution. Renvoie des lignes de journal. */
-export function act(s: { c: Cortege; scores: Record<string, number>; out: Invite[]; ally: (a: number, b: number) => boolean },
+export function act(s: { c: Cortege; scores: Record<string, number>; out: Invite[]; ally: (a: number, b: number) => boolean; leftAt?: number },
   i: number, ch: Choice, gained: number): string[] {
   const { c } = s;
   const me = top(c, i);
@@ -100,7 +106,11 @@ export function act(s: { c: Cortege; scores: Record<string, number>; out: Invite
     return true;
   };
   const leave = (v: Invite) => {
+    const k = c.findIndex((pile) => pile.at(-1) === v);
+    const gone = k >= 0 && c[k]!.length === 1;
     if (!detach(v)) return false;
+    // s.leftAt : piles à gauche de la carte en cours au moment où elle part (un Traquenard à gauche qui part après la décale)
+    if (v === me) { if (gone) s.leftAt = k; } else if (gone && s.leftAt !== undefined && k < s.leftAt) s.leftAt--;
     v.masked = false; v.favor = 0;
     s.out.push(v);
     return true;
@@ -120,7 +130,8 @@ export function act(s: { c: Cortege; scores: Record<string, number>; out: Invite
   const mover = p === 'decret' && ch.target !== undefined ? top(c, ch.target) : undefined;
   switch (p) {
     case 'duelliste': case 'garde': case 'poison': if (tgt) eliminate(tgt); break;
-    case 'espionne': if (tgt && tgt.owner !== me.owner) {
+    case 'espionne': if (tgt && tgt.owner === me.owner) log.push(`${nm(me)} ne vole rien.`);
+    else if (tgt) {
       const n = Math.min(1, s.scores[tgt.owner] ?? 0);
       s.scores[tgt.owner] = (s.scores[tgt.owner] ?? 0) - n; gain(me.owner, n);
       log.push(`${nm(me)} vole ${n} Faveur à la maison ${HOUSES[tgt.house]!.name}.`);

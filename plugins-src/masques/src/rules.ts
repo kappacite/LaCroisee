@@ -84,12 +84,13 @@ function legal(s: State, p: PlayerId): { name: string; payload: Payload }[] {
 function resolveCard(s: State, i: number, ch: Choice, gained: number): void {
   const v = top(s.c, i);
   const before = s.c.slice();
-  s.log.push(...act({ c: s.c, scores: s.scores, out: s.out, ally: (a, b) => ownerOf(s, a) === ownerOf(s, b) }, i, ch, gained));
+  const env = { c: s.c, scores: s.scores, out: s.out, ally: (a: number, b: number) => ownerOf(s, a) === ownerOf(s, b), leftAt: undefined as number | undefined };
+  s.log.push(...act(env, i, ch, gained));
   s.resolved.push(v.id);
   const k = s.c.findIndex((pile) => pile.at(-1) === v);
   if (k >= 0) s.last = k;
   else if (s.c.includes(before[i]!)) s.last = s.c.indexOf(before[i]!); // la carte dessous est découverte : elle est résolue juste après
-  else s.last = before.slice(0, i).filter((pile) => s.c.includes(pile)).length; // position qu'elle occupait, décalée par les départs à sa gauche
+  else s.last = env.leftAt ?? i; // piles restées à sa gauche quand elle est partie
 }
 
 /** Enchaîne les résolutions sans décision, jusqu'à la prochaine décision ou la fin de la manche. */

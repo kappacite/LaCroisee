@@ -177,4 +177,55 @@ describe('ui masques', () => {
     show(view());
     expect(root.querySelector('.mq-gazette [aria-live="polite"]')).not.toBeNull();
   });
+  it('Décret : cible unique (jamais demandée), les repères ne comptent pas la carte déplacée', () => {
+    const { root, client, show } = setup();
+    show(res({ current: 0, waiting: { who: 'a', k: 'cible' }, cortege: [pile(0, { owner: 'a', p: 'decret', masked: false }), pile(1), pile(2)],
+      options: [{ target: 1, to: 0 }, { target: 1, to: 1 }, { target: 1, to: 2 }] }));
+    const ordre = [...root.querySelectorAll('.mq-rang > *')].map((e) => (e as HTMLElement).dataset.focus ?? 'pile');
+    expect(ordre).toEqual(['to-0', 'pile', 'pile', 'to-1', 'pile', 'to-2']);
+    click(root.querySelector('[data-focus="to-1"]')!);
+    expect(client.act).toHaveBeenCalledWith('cible', { choice: { target: 1, to: 1 } });
+  });
+
+  it('panneau masque : Traquenard annonce 1, Comtesse « Ta », focus sur le bouton', () => {
+    const { root, show } = setup();
+    show(res({ current: 0, waiting: { who: 'a', k: 'masque' }, cortege: [pile(0, { owner: 'a', p: 'traquenard', favor: 3 })] }));
+    expect(root.querySelector('.mq-decision')!.textContent).toContain('gain annoncé : 1 Faveur');
+    expect(document.activeElement).toBe(root.querySelector('.mq-decision button'));
+    show(res({ current: 0, waiting: { who: 'a', k: 'masque' }, cortege: [pile(0, { owner: 'a', p: 'comtesse' })], seq: 2 } as Partial<View>));
+    expect(root.querySelector('.mq-dec-titre')!.textContent).toBe('Ta Comtesse, masqué');
+  });
+
+  it('Comédien : après la copie, l action copiée est rappelée', () => {
+    const { root, show } = setup();
+    const v = res({ current: 1, waiting: { who: 'a', k: 'cible' }, cortege: [pile(1, { masked: false, p: 'garde' }), pile(0, { owner: 'a', p: 'comedien', masked: false }), pile(2, { masked: false, p: 'duelliste' })],
+      options: [{ copy: 0, target: 2 }, { copy: 0, target: 1 }, { copy: 2, target: 0 }] });
+    show(v);
+    click(root.querySelector('[data-focus="pile-0"]')!);
+    expect(root.querySelector('.mq-copie')!.textContent).toBe('Copie : Garde — élimine un invité voisin');
+  });
+
+  it('poser : emplacements nommés, mention des piles seulement si une pile est possible', () => {
+    const { root, show } = setup();
+    show(view({ cortege: [pile(1)], whereOptions: [{ k: 'gauche' }, { k: 'droite' }] }));
+    click(root.querySelector('[data-card="2"]')!);
+    expect(root.querySelector('[data-where="gauche"]')!.getAttribute('aria-label')).toBe('Poser à gauche du cortège');
+    expect(root.querySelector('[data-where="droite"]')!.getAttribute('aria-label')).toBe('Poser à droite du cortège');
+    expect(root.querySelector('.mq-aide')!.textContent).not.toContain('par-dessus');
+  });
+
+  it('mon invité masqué : face estompée avec badge ; celui d un autre reste un dos', () => {
+    const { root, show } = setup();
+    show(view({ cortege: [pile(1), pile(0, { owner: 'a', p: 'garde' })] }));
+    const piles = root.querySelectorAll('.mq-pile');
+    expect(piles[1]!.querySelector('.mq-face--masque')).not.toBeNull();
+    expect(piles[1]!.querySelector('.mq-badge')).not.toBeNull();
+    expect(piles[0]!.querySelector('.mq-badge')).toBeNull();
+  });
+
+  it('fin : le vainqueur est en tête', () => {
+    const { root, show } = setup();
+    show(view({ phase: 'fin', waiting: null, whereOptions: [], scores: { a: 5, b: 5, c: 3 }, winners: ['b'] }));
+    expect(root.querySelector('.mq-fin li')!.textContent).toContain('vainqueur');
+  });
 });

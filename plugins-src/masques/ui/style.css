@@ -89,3 +89,6 @@ body { margin: 0; background: #1A0A10; overflow: clip; }
 .mq-fin ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .mq-fin li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 10px; background: rgba(243,231,211,.07); font-size: 16px; }
 .mq-fin .mq-gagnant { background: rgba(217,180,91,.2); border: 2px solid #D9B45B; font-weight: 800; }
+.mq-face--masque { filter: saturate(.55) brightness(.78); }
+.mq-badge { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 1px 6px; border-radius: 8px; background: #14251F; color: #D9B45B; border: 1px solid #D9B45B; font-size: 9px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.mq-copie { font-style: italic; color: #D9B45B; }

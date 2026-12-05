@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createTestMatch } from '@webgames/sdk/testing';
 import rules from './rules.ts';
 import type { State, View } from './rules.ts';
-import type { Perso } from './core.ts';
+import { act, choices, type Perso } from './core.ts';
 
 type M = ReturnType<typeof createTestMatch<State, View>>;
 const mk = (players = 3, seed = 'test'): M => createTestMatch(rules, { players, seed });
@@ -238,6 +238,39 @@ describe('masques rules', () => {
     expect(m.state.c.map((p) => p[0]!.owner)).toEqual([b, d]);
     expect(m.state.current).toBe(1);
     expect(m.view(d).view.waiting).toEqual({ who: d, k: 'masque' });
+  });
+
+  it('curseur : un Décret qui déplace une carte à sa gauche ne fait pas résoudre une pile restée derrière le curseur', () => {
+    const m = mk(3);
+    const s = m.state;
+    const a = s.first;
+    const inv = (id: number, p: Perso, masked: boolean) => ({ id, p, house: 0, owner: a, masked, favor: 0 });
+    const [u, t, poison, decret, e] = [inv(100, 'garde', true), inv(101, 'garde', true), inv(102, 'poison', false), inv(103, 'decret', false), inv(104, 'garde', true)];
+    s.round = 2; s.phase = 'resolution'; s.placer = null;
+    s.c = [[u, t], [poison], [decret], [e]];
+    s.resolved = [t.id]; s.last = 1; s.current = 1;
+    m.act(a, 'cible', { choice: { target: 0 } }); // le Poison élimine T et part : [U, D, E], curseur en 1
+    expect(m.state.c.map((p) => p.at(-1)!.id)).toEqual([100, 103, 104]);
+    expect(m.state.current).toBe(1);
+    m.act(a, 'cible', { choice: { target: 2, to: 0 } }); // le Décret place E en tête et part : [E, U]
+    expect(m.state.c.map((p) => p.at(-1)!.id)).toEqual([104, 100]);
+    expect(m.state.resolved).not.toContain(100); // U n'est pas résolu à tort
+    expect(m.state.phase).toBe('placement'); // plus rien à résoudre : la manche se termine
+  });
+
+  it('Décret : deux emplacements qui donnent le même cortège ne sont proposés qu’une fois', () => {
+    const m = mk(3);
+    const a = m.state.first;
+    const inv = (id: number, p: Perso) => [{ id, p, house: 0, owner: a, masked: false, favor: 0 }];
+    m.state.c = [inv(1, 'garde'), inv(2, 'decret'), inv(3, 'garde')];
+    expect(choices(m.state.c, 1, {})).toEqual([{ target: 0, to: 0 }, { target: 0, to: 2 }, { target: 2, to: 0 }, { target: 2, to: 1 }]);
+  });
+
+  it('Espionne sur un invité de son propre joueur : « ne vole rien »', () => {
+    const a = { id: 1, p: 'espionne' as Perso, house: 0, owner: 'x', masked: false, favor: 0 };
+    const b = { id: 2, p: 'garde' as Perso, house: 1, owner: 'x', masked: false, favor: 0 };
+    const log = act({ c: [[a], [b]], scores: { x: 1 }, out: [], ally: () => false }, 0, { target: 1 }, 0);
+    expect(log.join()).toContain('ne vole rien');
   });
 
   it('legalActions = exactement les coups acceptés (parties aléatoires, états cible compris)', () => {

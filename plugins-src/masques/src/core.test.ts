@@ -122,8 +122,8 @@ describe('personnages', () => {
     const under = inv('poison', 1);
     const c: Cortege = [[inv('garde', 0)], [under, inv('duelliste', 1)], [inv('decret', 2)]];
     const opts = choices(c, 2, {});
-    expect(opts.filter((o) => o.target === 1).map((o) => o.to)).toEqual([0, 1, 2, 3]);
-    expect(opts.filter((o) => o.target === 0).map((o) => o.to)).toEqual([0, 1, 2]);
+    expect(opts.filter((o) => o.target === 1).map((o) => o.to)).toEqual([0, 1, 2]);
+    expect(opts.filter((o) => o.target === 0).map((o) => o.to)).toEqual([0, 1]);
     const s = mk(c);
     act(s, 2, { target: 1, to: 0 }, 0);
     expect(names(s.c)).toEqual(['duelliste', 'garde', 'poison']);
@@ -224,9 +224,9 @@ describe('journal et copies', () => {
 
   it('Comédien copie le Décret (to) et l Espionne', () => {
     const c: Cortege = [[inv('garde', 1)], [inv('comedien', 0)], [inv('decret', 2)]];
-    expect(choices(c, 1, {}).filter((o) => o.copy === 2 && o.target === 0).map((o) => [o.target, o.to])).toEqual([[0, 0], [0, 1], [0, 2]]);
+    expect(choices(c, 1, {}).filter((o) => o.copy === 2 && o.target === 0).map((o) => [o.target, o.to])).toEqual([[0, 0], [0, 2]]);
     const s = mk(c);
-    act(s, 1, { copy: 2, target: 0, to: 1 }, 0);
+    act(s, 1, { copy: 2, target: 0, to: 0 }, 0);
     expect(names(s.c)).toEqual(['garde', 'decret']);
     const e: Cortege = [[inv('espionne', 1)], [inv('comedien', 0, 'p0')], [inv('garde', 2, 'p2')]];
     expect(choices(e, 1, {}).filter((o) => o.copy === 0)).toEqual([{ copy: 0, target: 0 }, { copy: 0, target: 2 }]);
